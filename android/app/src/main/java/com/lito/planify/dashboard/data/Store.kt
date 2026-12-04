@@ -62,6 +62,11 @@ class Store(context: Context) {
         get() = prefs.getLong("last_valid_time", 0L)
         set(value) = prefs.edit { putLong("last_valid_time", value) }
 
+    /** Temporizadores de la barra lateral (en marcha o en pausa); sobreviven a un reinicio de la app. */
+    var timers: List<CountdownTimer>
+        get() = read<Array<CountdownTimer>>("timers")?.toList().orEmpty()
+        set(value) = write("timers", value.takeIf { it.isNotEmpty() }?.toTypedArray())
+
     fun logout() = prefs.edit { remove("token") }
 
     init {

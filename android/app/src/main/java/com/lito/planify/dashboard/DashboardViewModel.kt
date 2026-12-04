@@ -9,6 +9,8 @@ import androidx.lifecycle.viewModelScope
 import com.lito.planify.dashboard.data.Api
 import com.lito.planify.dashboard.data.AuthRequest
 import com.lito.planify.dashboard.data.Chores
+import com.lito.planify.dashboard.data.CountdownTimer
+import com.lito.planify.dashboard.data.Timers
 import com.lito.planify.dashboard.data.Content
 import com.lito.planify.dashboard.data.Energy
 import com.lito.planify.dashboard.data.Forecast
@@ -32,6 +34,7 @@ import com.lito.planify.dashboard.data.ShoppingList
 import com.lito.planify.dashboard.data.ShoppingRemoveRequest
 import com.lito.planify.dashboard.data.repository.WeatherRepository
 import com.lito.planify.dashboard.power.ScreenSchedule
+import com.lito.planify.dashboard.power.TimerAlarm
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -86,7 +89,9 @@ data class UiState(
     /** Tocar el reloj nocturno enseña el dashboard hasta esta hora. */
     val peekUntil: LocalDateTime? = null,
     /** Reloj nocturno pedido con la luna de la barra lateral: hasta que se toque o hasta el siguiente encendido. */
-    val nightUntil: LocalDateTime? = null
+    val nightUntil: LocalDateTime? = null,
+    /** Temporizadores de cuenta atrás (el ⏱ de la barra lateral), como mucho [Timers.MAX]. */
+    val timers: List<CountdownTimer> = emptyList()
 ) {
     /** Reloj nocturno: fuera de horario (salvo mientras se mira el dashboard un momento) o pedido con la luna. */
     val night: Boolean
@@ -135,7 +140,8 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
                 location = store.location,
                 schedule = store.schedule,
                 brightness = store.brightness,
-                themeMode = store.themeMode
+                themeMode = store.themeMode,
+                timers = store.timers
             )
         }
     )
@@ -525,6 +531,23 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         if (!schedule.enabled || schedule.screenOff || !_state.value.clockValid) return false
         _state.update { it.copy(nightUntil = ScreenSchedule.nextOn(schedule, it.now), peekUntil = null) }
         return true
+    }
+
+    // --- Temporizadores ---
+
+    fun timerAdd(minutes: Int, label: String) = updateTimers { Timers.add(it, minutes, label, System.currentTimeMillis()) }
+    fun timerPause(id: Long) = updateTimers { Timers.pause(it, id, System.currentTimeMillis()) }
+    fun timerResume(id: Long) = updateTimers { Timers.resume(it, id, System.currentTimeMillis()) }
+    fun timerAddMinute(id: Long) = updateTimers { Timers.addMinute(it, id, System.currentTimeMillis()) }
+    fun timerRemove(id: Long) = updateTimers { Timers.remove(it, id) }
+    fun timerStopRinging() = updateTimers { Timers.stopRinging(it, System.currentTimeMillis()) }
+
+    /** Cambia la lista, la guarda (sobrevive a un reinicio) y vuelve a programar la alarma que enciende la pantalla. */
+    private fun updateTimers(change: (List<CountdownTimer>) -> List<CountdownTimer>) {
+        val timers = change(_state.value.timers)
+        store.timers = timers
+        _state.update { it.copy(timers = timers) }
+        TimerAlarm.reschedule(getApplication())
     }
 
     fun setThemeMode(mode: String) {
