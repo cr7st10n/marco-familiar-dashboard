@@ -285,8 +285,13 @@ fun TimerRingOverlay(ringing: List<CountdownTimer>, actions: TimerCallbacks) {
 }
 
 /**
- * El sonido de alarma de Android (si no hay, el de notificación), en bucle por el canal de alarmas, hasta que se
- * para o pasan [RING_MILLIS]. Vuelve a empezar si se suma otro que suena.
+ * El sonido de alarma de Android (si no hay, el de notificación), en bucle hasta que se para o pasan [RING_MILLIS].
+ * Vuelve a empezar si se suma otro que suena.
+ *
+ * Va por el canal **multimedia**, no por el de alarmas: el codec del marco cree que tiene auriculares enchufados (el
+ * detector «sunxi Audio Jack» dice que sí aunque no hay conector), y con eso Android manda las alarmas a «altavoz +
+ * auriculares», una ruta en la que el codec no enciende LINEOUT ni el amplificador (gpio SPK) y no se oye nada.
+ * Multimedia y notificaciones sí suenan (comprobado en el marco el 04-12-2026). Su volumen es el de multimedia.
  */
 @Composable
 private fun AlarmSound(key: Set<Long>) {
@@ -303,7 +308,7 @@ private fun AlarmSound(key: Set<Long>) {
                 ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
             RingtoneManager.getRingtone(context, uri)?.apply {
                 audioAttributes = AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                     .build()
                 isLooping = true
