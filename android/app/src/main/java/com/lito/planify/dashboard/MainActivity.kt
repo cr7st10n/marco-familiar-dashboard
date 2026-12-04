@@ -29,6 +29,7 @@ import com.lito.planify.dashboard.ui.DashboardApp
 import com.lito.planify.dashboard.ui.HomeCallbacks
 import com.lito.planify.dashboard.ui.ProvideIconClock
 import com.lito.planify.dashboard.ui.SettingsCallbacks
+import com.lito.planify.dashboard.ui.TimerCallbacks
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -85,13 +86,21 @@ class MainActivity : ComponentActivity() {
             onHeaterTemp = viewModel::heaterSetpoint,
             onHeaterBoost = viewModel::heaterBoost
         )
+        val timers = TimerCallbacks(
+            onAdd = viewModel::timerAdd,
+            onPause = viewModel::timerPause,
+            onResume = viewModel::timerResume,
+            onAddMinute = viewModel::timerAddMinute,
+            onRemove = viewModel::timerRemove,
+            onStopRinging = viewModel::timerStopRinging
+        )
 
         setContent {
             val state by viewModel.state.collectAsStateWithLifecycle()
             // Se diseña en píxeles nativos del panel (1920×1200): 1 dp = 1 sp = 1 px.
             CompositionLocalProvider(LocalDensity provides Density(density = 1f, fontScale = 1f)) {
                 ProvideIconClock {
-                    DashboardApp(state, actions, viewModel::login, viewModel::loadWeek, viewModel::syncAll, settings, viewModel::peek, chores, home)
+                    DashboardApp(state, actions, viewModel::login, viewModel::loadWeek, viewModel::syncAll, settings, viewModel::peek, chores, home, timers)
                 }
             }
         }

@@ -113,7 +113,8 @@ fun DashboardApp(
     settings: SettingsCallbacks,
     onPeek: () -> Unit,
     chores: ChoreCallbacks,
-    home: HomeCallbacks = HomeCallbacks()
+    home: HomeCallbacks = HomeCallbacks(),
+    timers: TimerCallbacks = TimerCallbacks()
 ) {
     // Modo noche: los colores oscuros siguen al ajuste y, en automático, a la hora (state.now cambia cada minuto)
     val dark = nightTheme(state.themeMode, state.now, state.forecast)
@@ -122,6 +123,27 @@ fun DashboardApp(
     var lastTouch by remember { mutableLongStateOf(0L) }
     /** Cita abierta en el aviso ([EventOverlay]); se cierra sola al volver a Hoy por inactividad. */
     var shownEvent by remember { mutableStateOf<Event?>(null) }
+    /** Ventana de los temporizadores abierta (el ⏱ de la barra lateral). */
+    var timersOpen by remember { mutableStateOf(false) }
+    val timerNow by rememberTimerNow(state.timers)
+    val ringing = state.timers.filter { it.ringing(timerNow) }
+    /** La cuenta atrás a pantalla completa, escondida con «Ver panel» (vuelve a los 2 minutos sin tocar). */
+    var timerHidden by remember { mutableStateOf(false) }
+    // Al poner uno nuevo, se ve la cuenta atrás y se cierra la ventana
+    val timerActions = remember(timers) {
+        TimerCallbacks(
+            onAdd = { minutes, label ->
+                timers.onAdd(minutes, label)
+                timersOpen = false
+                timerHidden = false
+            },
+            onPause = timers.onPause,
+            onResume = timers.onResume,
+            onAddMinute = timers.onAddMinute,
+            onRemove = timers.onRemove,
+            onStopRinging = timers.onStopRinging
+        )
+    }
 
     // Tras 2 minutos sin tocar se vuelve a Hoy.
     LaunchedEffect(page, lastTouch) {
@@ -135,8 +157,29 @@ fun DashboardApp(
         delay(IDLE_MILLIS)
         shownEvent = null
     }
+    // La ventana de los temporizadores también se cierra sola a los 2 minutos sin tocar (los temporizadores siguen).
+    LaunchedEffect(timersOpen, lastTouch) {
+        if (!timersOpen) return@LaunchedEffect
+        delay(IDLE_MILLIS)
+        timersOpen = false
+    }
+    LaunchedEffect(timerHidden, lastTouch) {
+        if (!timerHidden) return@LaunchedEffect
+        delay(IDLE_MILLIS)
+        timerHidden = false
+    }
+    // Si acaba uno con el reloj nocturno, se enseña el dashboard (con su brillo) para que se vea el aviso.
+    val anyRinging = ringing.isNotEmpty()
+    LaunchedEffect(anyRinging) { if (anyRinging && state.night) onPeek() }
     // Es el launcher: "atrás" cierra el aviso o vuelve a Hoy, y nunca cierra la actividad.
-    BackHandler { if (shownEvent != null) shownEvent = null else page = Page.Today }
+    BackHandler {
+        when {
+            shownEvent != null -> shownEvent = null
+            timersOpen -> timersOpen = false
+            state.timers.isNotEmpty() && !timerHidden -> timerHidden = true
+            else -> page = Page.Today
+        }
+    }
 
     Box(
         Modifier
@@ -160,6 +203,7 @@ fun DashboardApp(
                 page = Page.Today
                 onPeek()
             })
+            TimerRingOverlay(ringing, timerActions)
             return@Box
         }
         CompositionLocalProvider(LocalShowEvent provides { shownEvent = it }) {
@@ -180,31 +224,45 @@ fun DashboardApp(
                         Page.Settings -> SettingsScreen(state, actions, settings)
                     }
                 }
-                Rail(page, state, onSelect = { page = it }, onSync = onSync, onSleep = actions.sleep)
+                Rail(page, state, onSelect = { page = it }, onSync = onSync, onSleep = actions.sleep) {
+                    // Con la cuenta atrás escondida, el ⏱ la vuelve a enseñar; si no, abre la ventana
+                    TimerRailItem(state.timers, timerNow, open = timersOpen) {
+                        if (state.timers.isNotEmpty() && timerHidden) timerHidden = false else timersOpen = !timersOpen
+                    }
+                }
             }
         }
         EventOverlay(shownEvent) { shownEvent = null }
+        if (state.timers.isNotEmpty() && !timerHidden && ringing.isEmpty()) {
+            TimerFullScreen(state.timers, timerNow, state.now.format(HourMinute), timerActions, onHide = { timerHidden = true }, onOpen = { timersOpen = true })
+        }
+        if (timersOpen) TimerOverlay(state.timers, timerNow, timerActions) { timersOpen = false }
+        TimerRingOverlay(ringing, timerActions)
     }
 }
 
 @Composable
-private fun Rail(current: Page, state: UiState, onSelect: (Page) -> Unit, onSync: () -> Unit, onSleep: () -> Unit) {
+private fun Rail(current: Page, state: UiState, onSelect: (Page) -> Unit, onSync: () -> Unit, onSleep: () -> Unit, timer: @Composable () -> Unit) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .width(136.dp)
             .fillMaxHeight()
             .background(Palette.Rail)
-            .padding(vertical = 48.dp)
+            .padding(vertical = 36.dp)
     ) {
-        // Todos los botones juntos arriba y el reloj abajo del todo
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Todos los botones juntos arriba y el reloj abajo del todo. Va justa de alto (9 botones, el ⏱ y el reloj en
+        // 1200 px): con más hueco el reloj se sale por abajo.
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Page.entries.filter { it != Page.Settings && it.available(state) }.forEach { page -> RailItem(page.shortLabel, page.icon, page == current) { onSelect(page) } }
             SyncItem(state.syncing, onSync)
             RailItem(Page.Settings.shortLabel, Page.Settings.icon, current == Page.Settings) { onSelect(Page.Settings) }
             RailItem("Dormir", Icons.Outlined.Bedtime, false, onClick = onSleep)
         }
         Spacer(Modifier.weight(1f))
+        // El ⏱ de los temporizadores, justo encima del reloj
+        timer()
+        Spacer(Modifier.height(6.dp))
         RailClock(state)
     }
 }
@@ -233,7 +291,7 @@ private fun RailItem(label: String, icon: ImageVector, selected: Boolean, rotati
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
         modifier = Modifier
-            .size(width = 104.dp, height = 92.dp)
+            .size(width = 104.dp, height = 88.dp)
             .background(if (selected) Palette.Card else Palette.Rail, RoundedCornerShape(26.dp))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
     ) {

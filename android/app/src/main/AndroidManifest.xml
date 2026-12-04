@@ -72,6 +72,10 @@
             android:exported="false" />
 
         <receiver
+            android:name=".power.TimerReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".power.BootReceiver"
             android:exported="true">
             <intent-filter>
