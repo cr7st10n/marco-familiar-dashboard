@@ -260,7 +260,8 @@ private fun Rail(current: Page, state: UiState, onSelect: (Page) -> Unit, onSync
             RailItem("Dormir", Icons.Outlined.Bedtime, false, onClick = onSleep)
         }
         Spacer(Modifier.weight(1f))
-        // El ⏱ de los temporizadores, justo encima del reloj
+        // La batería de la tablet (si tiene) y el ⏱ de los temporizadores, justo encima del reloj
+        BatteryRailItem()
         timer()
         Spacer(Modifier.height(6.dp))
         RailClock(state)

@@ -436,7 +436,13 @@ def cocina_export(cfg):
             a["avisos"] = avisos
         p = prev.get(a["id"]) or {}
         restante = a.get("restante_min")
-        a["en_marcha"] = bool(restante and restante > 0) or (si("en_marcha") is True)
+        if "en_marcha" in ent:
+            # Con entidad propia manda ella: hOn da minutos «restantes» (los del programa elegido) con la máquina parada.
+            # «en_marcha_valores»: los estados que cuentan como en marcha (p. ej. el modo de hOn: 2, 3 y 4); sin ellos, on.
+            v, valores = crudo("en_marcha"), [str(x) for x in ap.get("en_marcha_valores") or []]
+            a["en_marcha"] = v is not None and (str(v) in valores if valores else str(v).lower() in SI_ON)
+        else:
+            a["en_marcha"] = bool(restante and restante > 0)
         if a["en_marcha"] and restante:
             fin = ahora + timedelta(minutes=restante)
             try:  # la de antes si apenas cambia: así compra.json no se reescribe cada minuto
