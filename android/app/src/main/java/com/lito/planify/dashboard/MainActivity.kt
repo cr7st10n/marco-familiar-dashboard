@@ -19,6 +19,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.lito.planify.dashboard.admin.AdbWifi
 import com.lito.planify.dashboard.admin.Kiosk
 import com.lito.planify.dashboard.admin.PowerMenuService
 import com.lito.planify.dashboard.admin.ReturnButton
@@ -130,6 +131,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         ReturnButton.hide(this)
         Kiosk.enter(this)
+        AdbWifi.keepOn(this)
         hideSystemBars()
         // Si se ha encendido con el botón fuera de horario, programa el apagado de cortesía.
         ScreenSchedule.reschedule(this)

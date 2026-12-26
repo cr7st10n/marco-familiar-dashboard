@@ -19,8 +19,12 @@ class AdminReceiver : DeviceAdminReceiver()
  * Para quitarlo (y poder desinstalar) se hace por ADB root: ver docs/SETUP.md, "Mantenimiento y vuelta atrás".
  */
 object Kiosk {
-    /** Ajustes de Android se permite dentro del lock task para configurar el Wi-Fi. */
-    private const val SETTINGS = "com.android.settings"
+    /**
+     * Apps que se permiten dentro del lock task: Ajustes de Android (para el Wi-Fi) y, en tablets Samsung, las páginas
+     * de Ajustes que son apps aparte: Bloqueador automático (si se enciende, bloquea ADB por USB y por Wi-Fi y solo se
+     * apaga desde su página) y Batería («Protección de la batería»). Las que no existen en el dispositivo no importan.
+     */
+    private val ALLOWED = arrayOf("com.android.settings", "com.samsung.android.rampart", "com.samsung.android.lool")
 
     private fun dpm(context: Context) = context.getSystemService(DevicePolicyManager::class.java)
     private fun admin(context: Context) = ComponentName(context, AdminReceiver::class.java)
@@ -32,7 +36,7 @@ object Kiosk {
         if (!isOwner(activity)) return
         val dpm = dpm(activity)
         val admin = admin(activity)
-        dpm.setLockTaskPackages(admin, arrayOf(activity.packageName, SETTINGS))
+        dpm.setLockTaskPackages(admin, arrayOf(activity.packageName, *ALLOWED))
         // Solo el menú de apagado (pulsación larga del botón de encendido): sin él no hay forma limpia de apagar
         dpm.setLockTaskFeatures(admin, DevicePolicyManager.LOCK_TASK_FEATURE_GLOBAL_ACTIONS)
         dpm.setKeyguardDisabled(admin, true)

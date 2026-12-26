@@ -10,3 +10,6 @@ ADB_FROM=
 
 # Servidor NTP (el RTC del marco no conserva la hora).
 #FRAME_NTP=pool.ntp.org
+
+# IP reservada en el router para la tablet Samsung (scripts/samsung-connect.sh).
+TABLET_IP=
