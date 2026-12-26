@@ -446,7 +446,7 @@ private fun ClimateTile(state: UiState, modifier: Modifier, onClick: () -> Unit)
 @Composable
 private fun KitchenTile(news: List<Pair<com.lito.planify.dashboard.data.Appliance, String>>, modifier: Modifier, onClick: () -> Unit) {
     val alert = news.any { (a, text) -> text in a.avisos.orEmpty() }
-    Tile("Cocina", "🍳", if (alert) Palette.Accent else Palette.Night, modifier, onClick) {
+    Tile("Aparatos", "🔌", if (alert) Palette.Accent else Palette.Night, modifier, onClick) {
         Column(Modifier.padding(top = 8.dp).fadingScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             news.forEach { (a, text) ->
                 val warning = text in a.avisos.orEmpty()
