@@ -383,7 +383,7 @@ private fun CarTile(state: UiState, modifier: Modifier, onClick: () -> Unit) {
 private fun MotoLine(moto: Motorbike) {
     val logo = motoLogo(moto)
     val text = moto.bateria?.let { b ->
-        listOfNotNull("Moto ${b.roundToInt()} %", moto.autonomia_km?.let { "${it.roundToInt()} km" }, "⚡ cargando".takeIf { moto.cargando == true }).joinToString(" · ")
+        listOfNotNull("Moto ${b.roundToInt()} %", moto.autonomia_km?.let { "${it.roundToInt()} km" }, "⚡ cargando".takeIf { moto.cargando == true && !moto.sin_conexion }).joinToString(" · ")
     } ?: "Moto: sin datos"
     Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (logo != null) Icon(logo, contentDescription = null, tint = SilenceRed, modifier = Modifier.size(22.dp))
@@ -446,7 +446,7 @@ private fun ClimateTile(state: UiState, modifier: Modifier, onClick: () -> Unit)
 @Composable
 private fun KitchenTile(news: List<Pair<com.lito.planify.dashboard.data.Appliance, String>>, modifier: Modifier, onClick: () -> Unit) {
     val alert = news.any { (a, text) -> text in a.avisos.orEmpty() }
-    Tile("Cocina", "🍳", if (alert) Palette.Accent else Palette.Night, modifier, onClick) {
+    Tile("Aparatos", "🔌", if (alert) Palette.Accent else Palette.Night, modifier, onClick) {
         Column(Modifier.padding(top = 8.dp).fadingScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             news.forEach { (a, text) ->
                 val warning = text in a.avisos.orEmpty()

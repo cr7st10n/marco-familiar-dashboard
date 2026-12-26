@@ -324,6 +324,11 @@ internal fun MotoPanel(moto: Motorbike?, modifier: Modifier) {
         moto.alarma?.let { on ->
             CarFact(if (on) "🔒" else "🔓", if (on) "Alarma puesta" else "Alarma quitada", Modifier.fillMaxWidth().padding(top = 10.dp))
         }
+        // La nube de Silence ha fallado: son los últimos datos buenos, y desde cuándo
+        if (moto.sin_conexion) {
+            val since = moto.sin_conexion_desde?.let { runCatching { java.time.OffsetDateTime.parse(it).atZoneSameInstant(java.time.ZoneId.systemDefault()).toLocalTime() }.getOrNull() }
+            CarFact("📡", "Últimos datos" + (since?.let { " · sin conexión desde las ${it.format(HourMinute)}" } ?: ""), Modifier.fillMaxWidth().padding(top = 10.dp))
+        }
     }
 }
 

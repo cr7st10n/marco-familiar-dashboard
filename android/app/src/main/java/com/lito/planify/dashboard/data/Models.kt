@@ -242,7 +242,10 @@ data class Motorbike(
     val km: Double? = null,
     val alarma: Boolean? = null,
     val estado: String? = null,
-    val informado: String? = null
+    val informado: String? = null,
+    /** La nube de Silence ha fallado: lo de arriba son los últimos datos buenos, guardados desde [sin_conexion_desde]. */
+    val sin_conexion: Boolean = false,
+    val sin_conexion_desde: String? = null
 )
 
 /**
