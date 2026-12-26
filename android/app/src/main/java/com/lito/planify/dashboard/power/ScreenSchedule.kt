@@ -129,6 +129,7 @@ class BootReceiver : BroadcastReceiver() {
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> {
                 ScreenSchedule.reschedule(context)
                 TimerAlarm.reschedule(context)
+                com.lito.planify.dashboard.admin.AdbWifi.keepOn(context)
             }
         }
     }
