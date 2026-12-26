@@ -383,7 +383,7 @@ private fun CarTile(state: UiState, modifier: Modifier, onClick: () -> Unit) {
 private fun MotoLine(moto: Motorbike) {
     val logo = motoLogo(moto)
     val text = moto.bateria?.let { b ->
-        listOfNotNull("Moto ${b.roundToInt()} %", moto.autonomia_km?.let { "${it.roundToInt()} km" }, "⚡ cargando".takeIf { moto.cargando == true }).joinToString(" · ")
+        listOfNotNull("Moto ${b.roundToInt()} %", moto.autonomia_km?.let { "${it.roundToInt()} km" }, "⚡ cargando".takeIf { moto.cargando == true && !moto.sin_conexion }).joinToString(" · ")
     } ?: "Moto: sin datos"
     Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (logo != null) Icon(logo, contentDescription = null, tint = SilenceRed, modifier = Modifier.size(22.dp))

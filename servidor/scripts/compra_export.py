@@ -10,7 +10,8 @@ queda el último fichero bueno). Solo lectura de HA.
   por última vez; además cuentakilómetros, presión de las ruedas (bar) y si carga hasta el 100 %. Si el coche duerme
   y HA no da la batería, los últimos datos buenos con «dormido»: true y «dormido_desde».
 - «moto»: moto eléctrica (de «moto» en la configuración; por defecto la integración de Silence): batería, autonomía,
-  si carga, cuentakilómetros, si tiene la alarma puesta, estado (IDLE…) y cuándo informó. Sin ubicación.
+  si carga, cuentakilómetros, si tiene la alarma puesta, estado (IDLE…) y cuándo informó. Sin ubicación. Si la nube
+  de Silence falla, los últimos datos buenos con «sin_conexion»: true y «sin_conexion_desde».
 - «frecuentes»: los 3 productos más pedidos que aún no están en la lista («rutas.compra_frecuentes», de
   compra_sync.py), sin los de «rutas.compra_ignorar».
 - «casa»: termostato (temperatura, consigna, modo, humedad, pila), temperatura de las estancias (p. ej. sensores de
@@ -213,6 +214,16 @@ def anterior():
         return json.load(open(OUT))
     except (FileNotFoundError, ValueError):
         return {}
+
+
+# Moto sin datos: la nube de Silence falla a ratos (más o menos una vez por hora) y HA deja los sensores en «unknown»
+# hasta la siguiente consulta buena. Se publican los últimos datos buenos con «sin_conexion» y desde cuándo, en vez de
+# quitar la moto del marco.
+if moto is None and CFG.get("moto"):
+    prev = anterior().get("moto") or {}
+    if prev.get("bateria") is not None:
+        moto = {**prev, "sin_conexion": True,
+                "sin_conexion_desde": prev.get("sin_conexion_desde") or datetime.now(timezone.utc).isoformat(timespec="seconds")}
 
 
 # Coche dormido: tras reiniciar HA (o al rato de dormirse), Tesla Fleet deja batería y autonomía en «unknown» hasta que
