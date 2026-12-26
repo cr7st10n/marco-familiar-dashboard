@@ -271,6 +271,16 @@ internal fun CarPanel(car: CarStatus, modifier: Modifier) {
             else CarFact(if (car.cargando) "⚡" else if (car.enchufado) "🔌" else "🅿️", if (car.cargando) "Cargando" else if (car.enchufado) "Enchufado" else "Sin enchufar", Modifier.weight(1f))
             car.km?.let { CarFact("🛣️", "${String.format(Spanish, "%,d", it.toLong())} km", Modifier.weight(1f)) }
         }
+        // Mientras carga: lo que lleva metido y cuándo acabará (el Policharger no tiene datos propios: los da el coche)
+        if (car.cargando && !car.dormido) {
+            val full = car.fin_carga?.let { runCatching { java.time.OffsetDateTime.parse(it).atZoneSameInstant(java.time.ZoneId.systemDefault()).toLocalTime() }.getOrNull() }
+            if (car.energia_kwh != null || full != null) {
+                Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    car.energia_kwh?.let { CarFact("🔋", "+" + String.format(Spanish, "%.1f", it) + " kWh", Modifier.weight(1f)) }
+                    full?.let { CarFact("🏁", "Lleno a las ${it.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))}", Modifier.weight(1f)) }
+                }
+            }
+        }
         car.ruedas_bar?.takeIf { it.size == 4 }?.let { r ->
             // Las cuatro ruedas como se ven desde arriba: delanteras arriba
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -74,7 +74,7 @@
       {"entidad": "climate.ninos", "nombre": "Niños"}
     ],
     "termo": {
-      "_nota": "water_heater.* del termo (p. ej. Ariston Lydos Hybrid con la integración «Ariston NET remotethermo» de HACS). Boost desde el marco: pasa al modo «modo_boost» y vuelve a «modo_normal» (los nombres, de operation_list en HA). temp_min/temp_max: límites del − / + del marco (si no, los del termo). Opcionales: «duchas» (sensor de duchas disponibles) y «calentando» (binary_sensor).",
+      "_nota": "water_heater.* del termo (p. ej. Ariston Lydos Hybrid con la integración «Ariston NET remotethermo» de HACS). Boost desde el marco: pasa al modo «modo_boost» y vuelve a «modo_normal» (los nombres, de operation_list en HA). temp_min/temp_max: límites del − / + del marco (si no, los del termo). Opcionales: «duchas» (sensor de duchas disponibles), «calentando» (binary_sensor) y «programa»: la programación puesta en la app del termo (Ariston no deja leerla), con franjas de «dias» (1 = lunes … 7 = domingo), «hora» en que el agua está lista, «duchas» y «temp»; el marco enseña las próximas.",
       "entidad": "water_heater.termo",
       "nombre": "Termo",
       "modo_boost": "BOOST",
@@ -82,7 +82,12 @@
       "temp_min": 40,
       "temp_max": 65,
       "duchas": "sensor.termo_duchas",
-      "calentando": "binary_sensor.termo_calentando"
+      "calentando": "binary_sensor.termo_calentando",
+      "programa": [
+        {"dias": [1, 2, 3, 4, 5], "hora": "08:00", "duchas": 2, "temp": 45},
+        {"dias": [6, 7], "hora": "10:00", "duchas": 2, "temp": 45},
+        {"dias": [1, 2, 3, 4, 5, 6, 7], "hora": "19:00", "duchas": 2, "temp": 45}
+      ]
     }
   },
 
@@ -98,13 +103,15 @@
     "prefijo_sensores": "mi_coche",
     "_nota_horas_carga": "Opcional: horas en que se puede cargar el coche (p. ej. por la potencia contratada), «desde-hasta» en horas (0-8 = de 0:00 a 8:00; 0-24 = todo el día). «Mejores horas» del marco solo recomienda cargar dentro de ellas; sin «horas_carga», a cualquier hora. Para usarlo, renombra «_ejemplo_horas_carga» a «horas_carga» y vuelve a generar dashboard.properties.",
     "_ejemplo_horas_carga": {"laborables": "0-8", "fin_de_semana": "0-24"},
-    "_nota_entidades": "Si tu integración usa otros nombres, cámbialos en «entidades» (claves: bateria, autonomia, cargando, enchufe, informado, km, cargar_100, potencia, rueda_delantero_izquierdo, rueda_delantero_derecho, rueda_trasero_izquierdo, rueda_trasero_derecho) o anúlalos con null si el coche no los tiene. Solo bateria, autonomia, cargando y enchufe son imprescindibles. «cargando» vale como binary_sensor (on) o como estado de carga (charging/starting); «cargar_100», como interruptor o como límite de carga en %; la potencia (W o kW) y las ruedas (kPa, psi o bar) se convierten según su unidad. Para Tesla Fleet, renombra «_ejemplo_entidades_tesla_fleet» a «entidades» (cuentakilómetros y ruedas vienen desactivados: actívalos en HA).",
+    "_nota_entidades": "Si tu integración usa otros nombres, cámbialos en «entidades» (claves: bateria, autonomia, cargando, enchufe, informado, km, cargar_100, potencia, energia_carga y fin_carga (solo se publican mientras carga), rueda_delantero_izquierdo, rueda_delantero_derecho, rueda_trasero_izquierdo, rueda_trasero_derecho) o anúlalos con null si el coche no los tiene. Solo bateria, autonomia, cargando y enchufe son imprescindibles. «cargando» vale como binary_sensor (on) o como estado de carga (charging/starting); «cargar_100», como interruptor o como límite de carga en %; la potencia (W o kW) y las ruedas (kPa, psi o bar) se convierten según su unidad. Para Tesla Fleet, renombra «_ejemplo_entidades_tesla_fleet» a «entidades» (cuentakilómetros y ruedas vienen desactivados: actívalos en HA).",
     "_ejemplo_entidades_tesla_fleet": {
       "autonomia": "sensor.mi_coche_autonomia_de_la_bateria",
       "cargando": "sensor.mi_coche_carga",
       "enchufe": "binary_sensor.mi_coche_cable_de_carga",
       "cargar_100": "number.mi_coche_limite_de_carga",
       "potencia": "sensor.mi_coche_potencia_del_cargador",
+      "energia_carga": "sensor.mi_coche_energia_de_carga_anadida",
+      "fin_carga": "sensor.mi_coche_tiempo_hasta_carga_completa",
       "informado": null,
       "km": "sensor.mi_coche_cuentakilometros",
       "rueda_delantero_izquierdo": "sensor.mi_coche_presion_del_neumatico_delantero_izquierdo",

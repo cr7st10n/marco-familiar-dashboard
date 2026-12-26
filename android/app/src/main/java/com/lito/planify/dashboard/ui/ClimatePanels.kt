@@ -28,7 +28,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lito.planify.dashboard.data.ShowerSlot
 import com.lito.planify.dashboard.data.WaterHeater
+import java.time.LocalDateTime
 import com.lito.planify.dashboard.data.Zone
 import com.lito.planify.dashboard.ui.theme.Palette
 import com.lito.planify.dashboard.ui.theme.Type
@@ -116,7 +118,7 @@ private fun ZoneBox(z: Zone, modifier: Modifier) {
  * Sin datos todavía (no está en HA o no responde), solo el aviso.
  */
 @Composable
-internal fun WaterHeaterPanel(t: WaterHeater?, actions: HomeCallbacks, modifier: Modifier) {
+internal fun WaterHeaterPanel(t: WaterHeater?, actions: HomeCallbacks, modifier: Modifier, now: LocalDateTime = LocalDateTime.now()) {
     Panel(modifier, compact = true) {
         CardHeader("Agua caliente", Icons.Outlined.WaterDrop, HotWater, compact = true)
         if (t == null || !t.disponible) {
@@ -139,6 +141,7 @@ internal fun WaterHeaterPanel(t: WaterHeater?, actions: HomeCallbacks, modifier:
                 if (status.isNotEmpty()) Text(status, style = Type.Small.copy(color = if (t.calentando == true || t.boost) HotWater else Palette.InkSoft), maxLines = 1)
             }
         }
+        NextShowers(t.proximas_duchas.orEmpty(), now)
         Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Objetivo", style = Type.Small.copy(color = Palette.InkSoft), modifier = Modifier.padding(end = 14.dp))
             RoundButton("−", HotWater, size = 56) { t.consigna?.let { if (it - 1 >= lo) actions.onHeaterTemp(it - 1) } }
@@ -176,4 +179,34 @@ internal fun Pending(what: String, device: String) {
     Text("Pendiente de conectar", style = Type.Body.copy(color = Palette.InkMuted, fontWeight = FontWeight.SemiBold), modifier = Modifier.padding(top = 14.dp))
     Text(what, style = Type.Small.copy(color = Palette.InkMuted), modifier = Modifier.padding(top = 4.dp))
     Text(device, style = Type.Tiny.copy(color = Palette.InkMuted), modifier = Modifier.padding(top = 8.dp))
+}
+
+
+/**
+ * Las próximas franjas de la programación del termo, cuando el agua estará lista: «Próximas duchas» y una píldora por
+ * franja («Hoy 19:00 · 🚿 2 · 45°»). Las que ya han pasado (el servidor publica cada minuto, pero por si acaso) no salen.
+ */
+@Composable
+private fun NextShowers(slots: List<ShowerSlot>, now: LocalDateTime) {
+    val next = slots.mapNotNull { s -> runCatching { LocalDateTime.parse(s.hora) }.getOrNull()?.let { it to s } }
+        .filter { it.first.isAfter(now) }.take(3)
+    if (next.isEmpty()) return
+    Text("Próximas duchas", style = Type.Small.copy(color = Palette.InkSoft), modifier = Modifier.padding(top = 18.dp))
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        next.forEachIndexed { i, (at, s) ->
+            val day = when (at.toLocalDate()) {
+                now.toLocalDate() -> "Hoy"
+                now.toLocalDate().plusDays(1) -> "Mañana"
+                else -> at.toLocalDate().weekdayName().take(3)
+            }
+            Column(
+                Modifier.weight(1f).background(if (i == 0) HotWater.copy(alpha = 0.16f) else Palette.Highlight, RoundedCornerShape(16.dp))
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+                Text(day, style = Type.Small.copy(color = if (i == 0) HotWater else Palette.InkSoft), maxLines = 1)
+                Text(at.format(HourMinute), style = Type.Large.copy(fontWeight = FontWeight.SemiBold, color = if (i == 0) HotWater else Palette.Ink), maxLines = 1)
+                Text(listOfNotNull(s.duchas?.let { "🚿 ${it.roundToInt()}" }, s.temp?.let { "${it.roundToInt()}°" }).joinToString(" · "), style = Type.Small.copy(color = Palette.InkSoft), maxLines = 1)
+            }
+        }
+    }
 }

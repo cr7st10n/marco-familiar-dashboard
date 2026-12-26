@@ -103,6 +103,9 @@ data class CarStatus(
     val cargar_100: Boolean? = null,
     /** Potencia a la que está cargando, en kW (null si no carga o no se sabe). */
     val potencia_kw: Double? = null,
+    /** Solo cargando: energía metida en esta carga (kWh) y cuándo estará lleno (ISO). */
+    val energia_kwh: Double? = null,
+    val fin_carga: String? = null,
     /** Nombre que se enseña del coche; si no viene, «Coche eléctrico». */
     val modelo: String? = null,
     /** El coche duerme y HA no da sus datos: lo de arriba son los últimos buenos, guardados desde [dormido_desde]. */
@@ -151,8 +154,13 @@ data class WaterHeater(
     val min: Double? = null,
     val max: Double? = null,
     val duchas: Double? = null,
-    val calentando: Boolean? = null
+    val calentando: Boolean? = null,
+    /** Las próximas franjas de la programación del termo (de la configuración: Ariston no deja leerla). */
+    val proximas_duchas: List<ShowerSlot>? = null
 )
+
+/** Una franja de la programación del termo: a qué hora (ISO, hora local) estará el agua lista, duchas y temperatura. */
+data class ShowerSlot(val hora: String, val duchas: Double? = null, val temp: Double? = null)
 
 /**
  * Un electrodoméstico (compra.json «cocina», p. ej. Haier vía hOn), solo para mirar. `tipo`: lavavajillas, secadora,

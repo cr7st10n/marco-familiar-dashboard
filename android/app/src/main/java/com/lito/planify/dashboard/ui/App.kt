@@ -86,7 +86,7 @@ private val Page.shortLabel: String
 private fun Page.available(state: UiState) = when (this) {
     Page.Energy -> false // de momento dentro de «Casa y energía»
     Page.Home -> state.shopping?.casa != null || state.energy != null
-    Page.Kitchen -> state.shopping?.cocina != null
+    Page.Kitchen -> state.shopping?.cocina != null || state.shopping?.casa?.termo != null
     else -> true
 }
 
@@ -220,7 +220,7 @@ fun DashboardApp(
                         // Prueba: Casa y Energía juntas (EnergyScreen y HomeScreen siguen por si se separan)
                         Page.Home -> HomeEnergyScreen(state, home)
                         Page.Tasks -> TasksScreen(state, chores)
-                        Page.Kitchen -> KitchenScreen(state)
+                        Page.Kitchen -> KitchenScreen(state, home)
                         Page.Settings -> SettingsScreen(state, actions, settings)
                     }
                 }

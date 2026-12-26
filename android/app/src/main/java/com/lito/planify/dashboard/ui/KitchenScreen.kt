@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lito.planify.dashboard.UiState
 import com.lito.planify.dashboard.data.Appliance
+import com.lito.planify.dashboard.data.WaterHeater
 import com.lito.planify.dashboard.ui.theme.Palette
 import com.lito.planify.dashboard.ui.theme.Type
 import java.time.Duration
@@ -124,14 +125,23 @@ private fun readable(s: String?): String? =
  * Home Assistant pone «pendiente de conectar».
  */
 @Composable
-fun KitchenScreen(state: UiState) {
+fun KitchenScreen(state: UiState, actions: HomeCallbacks) {
     val appliances = state.shopping?.cocina.orEmpty()
+    val termo = state.shopping?.casa?.termo
     val now = state.now
+    // Los electrodomésticos y, al final, el termo (Ariston), de 3 en 3
+    val cards: List<Any> = appliances + listOfNotNull(termo)
     ScreenPadding {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-            appliances.chunked(3).forEach { row ->
+            cards.chunked(3).forEach { row ->
                 Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                    row.forEach { ApplianceCard(it, now, Modifier.weight(1f).fillMaxHeight()) }
+                    row.forEach { card ->
+                        val m = Modifier.weight(1f).fillMaxHeight()
+                        when (card) {
+                            is Appliance -> ApplianceCard(card, now, m)
+                            is WaterHeater -> WaterHeaterPanel(card, actions, m, now)
+                        }
+                    }
                     repeat(3 - row.size) { Box(Modifier.weight(1f)) }
                 }
             }

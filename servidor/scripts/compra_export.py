@@ -172,6 +172,19 @@ try:
             coche["potencia_kw"] = round(abs(potencia) / 1000, 1) if potencia and abs(potencia) >= 100 else None
         except Exception:
             pass
+    # Solo mientras carga: la energía que lleva metida (kWh) y a qué hora estará lleno (sensor timestamp, ISO)
+    if coche["cargando"]:
+        if ent.get("energia_carga"):
+            try:
+                coche["energia_kwh"] = num("energia_carga")
+            except Exception:
+                pass
+        if ent.get("fin_carga"):
+            try:
+                v = state(ent["fin_carga"])
+                coche["fin_carga"] = v if v not in (None, "", "unknown", "unavailable") else None
+            except Exception:
+                pass
 except Exception:
     coche = None  # sin coche, el resto del fichero sigue igual
 
@@ -293,8 +306,8 @@ def zona(z):
 
 def termo(t):
     """El termo eléctrico (water_heater.*, p. ej. Ariston por la integración de HACS): temperatura del agua, la que se
-    pide, modo (y si es el de Boost), límites para el − / + del marco y, si están configurados, las duchas que quedan y
-    si está calentando. Si la entidad aún no existe o no responde, «disponible»: false."""
+    pide, modo (y si es el de Boost), límites para el − / + del marco y, si están configurados, las duchas que quedan,
+    si está calentando y las próximas franjas de su programación («proximas_duchas»). Si la entidad aún no existe o no responde, «disponible»: false."""
     out = {"nombre": t.get("nombre") or "Termo", "disponible": False}
     try:
         w = full(t["entidad"])
@@ -314,6 +327,28 @@ def termo(t):
         except Exception:
             v = None
         out[clave] = None if v in (None, "unknown", "unavailable") else conv(v)
+    # La programación del termo no se puede leer de Ariston: va en la configuración («programa») y se publican las
+    # próximas franjas, solo con el termo en su modo programado (o en Boost, que vuelve a él)
+    if t.get("programa") and modo in (t.get("modo_normal"), t.get("modo_boost")):
+        out["proximas_duchas"] = proximas_duchas(t["programa"], datetime.now())
+    return out
+
+
+def proximas_duchas(programa, ahora, cuantas=3):
+    """Las próximas franjas de la programación del termo: [{hora (ISO, hora local), duchas, temp}], la primera, la que
+    aún no ha llegado. «programa»: [{dias: [1..7] (1 = lunes), hora: "HH:MM", duchas, temp}]."""
+    out = []
+    for d in range(8):
+        dia = (ahora + timedelta(days=d)).date()
+        for f in sorted(programa, key=lambda f: f["hora"]):
+            if dia.isoweekday() not in f.get("dias", range(1, 8)):
+                continue
+            h, m = (int(x) for x in f["hora"].split(":"))
+            cuando = datetime(dia.year, dia.month, dia.day, h, m)
+            if cuando > ahora:
+                out.append({"hora": cuando.isoformat(timespec="minutes"), "duchas": f.get("duchas"), "temp": f.get("temp")})
+                if len(out) == cuantas:
+                    return out
     return out
 
 
