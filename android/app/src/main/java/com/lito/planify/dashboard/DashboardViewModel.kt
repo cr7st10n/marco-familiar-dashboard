@@ -562,13 +562,17 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     /**
-     * La luna de la barra lateral. Con el horario y el reloj nocturno activos, pasa al reloj (hasta que se toque o
-     * hasta el siguiente encendido) y devuelve true; si no, false y la pantalla se apaga de verdad.
+     * La luna de la barra lateral: pasa al reloj nocturno (hora, día y tiempo, con el brillo al mínimo) hasta que se
+     * toque o hasta el siguiente encendido del horario; sin horario, como mucho [NIGHT_HOURS]. Devuelve false solo si
+     * la hora aún no es de fiar: entonces la pantalla se apaga de verdad.
      */
     fun nightNow(): Boolean {
         val schedule = _state.value.schedule
-        if (!schedule.enabled || schedule.screenOff || !_state.value.clockValid) return false
-        _state.update { it.copy(nightUntil = ScreenSchedule.nextOn(schedule, it.now), peekUntil = null) }
+        if (!_state.value.clockValid) return false
+        _state.update {
+            val until = if (schedule.enabled) ScreenSchedule.nextOn(schedule, it.now) else it.now.plusHours(NIGHT_HOURS)
+            it.copy(nightUntil = until, peekUntil = null)
+        }
         return true
     }
 
@@ -599,3 +603,6 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         _state.update { it.copy(brightness = value) }
     }
 }
+
+/** Reloj nocturno pedido con la luna sin horario de pantalla: vuelve solo al cabo de estas horas si nadie lo toca. */
+private const val NIGHT_HOURS = 12L

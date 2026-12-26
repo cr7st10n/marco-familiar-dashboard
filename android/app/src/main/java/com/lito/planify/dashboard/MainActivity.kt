@@ -50,7 +50,7 @@ class MainActivity : ComponentActivity() {
         hideSystemBars()
 
         val actions = DashboardActions(
-            // La luna: con el reloj nocturno activo pasa a él; si no, apaga la pantalla
+            // La luna: pasa al reloj nocturno; solo si la hora aún no es de fiar, apaga la pantalla
             sleep = {
                 if (!viewModel.nightNow() && !Kiosk.sleep(this)) {
                     Toast.makeText(this, "Apagar requiere el modo quiosco (Device Owner)", Toast.LENGTH_LONG).show()
