@@ -306,8 +306,8 @@ fun HomeEnergyScreen(state: UiState, actions: HomeCallbacks) {
                             onOpen = { actions.onClearDoorError(); opening = true }
                         )
                     }
+                    // El termo (Ariston) está en la pestaña Aparatos
                     ZonesPanel(casa?.zonas, Modifier.fillMaxWidth().weight(1f))
-                    WaterHeaterPanel(casa?.termo, actions, Modifier.fillMaxWidth())
                 }
                 Column(Modifier.weight(0.95f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                     if (car?.bateria != null) CarPanel(car, Modifier.fillMaxWidth()) else CarAsleepPanel(car, Modifier.fillMaxWidth())
@@ -315,7 +315,6 @@ fun HomeEnergyScreen(state: UiState, actions: HomeCallbacks) {
                     casa?.clima?.let { ClimatePanel(it, casa.estancias.orEmpty(), actions, Modifier.fillMaxWidth().weight(1f), compact = true) }
                     casa?.toldo?.let { AwningPanel(it, actions, Modifier.fillMaxWidth()) }
                     if (casa?.clima == null) Box(Modifier.weight(1f))
-                    ComingSoonRow(Modifier.fillMaxWidth())
                 }
             }
         }
@@ -340,19 +339,3 @@ private fun CarAsleepPanel(car: com.lito.planify.dashboard.data.CarStatus?, modi
     }
 }
 
-/** Lo que vendrá, en una sola fila de iconos: luces, lavavajillas y cargador (el aire ya tiene su recuadro, «Clima»). */
-@Composable
-private fun ComingSoonRow(modifier: Modifier) {
-    Row(
-        modifier.background(Palette.Card, RoundedCornerShape(28.dp)).padding(horizontal = 22.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text("Pronto", style = Type.Small.copy(color = Palette.InkMuted, fontWeight = FontWeight.SemiBold), modifier = Modifier.padding(end = 12.dp))
-        listOf("💡" to "Luces", "🍽️" to "Lavavajillas", "🔌" to "Cargador").forEach { (emoji, name) ->
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f).alpha(0.7f)) {
-                Text(emoji, style = Type.Large)
-                Text(name, style = Type.Tiny.copy(color = Palette.InkMuted, fontSize = 15.sp), maxLines = 1)
-            }
-        }
-    }
-}

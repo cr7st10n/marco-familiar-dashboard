@@ -152,10 +152,10 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         /**
-         * Brillo del reloj nocturno: tenue pero visible (10 de 255). Con 1/255 este panel queda casi negro, parecía
-         * apagado y, al pulsar el botón para «encenderlo», una pulsación larga lo apagaba de verdad (20-10-2026).
+         * Brillo del reloj nocturno: el mínimo de la pantalla (1 de 255), pedido para la Tab A11+ (26-12-2026). En el
+         * marco XORO, ya retirado, 1/255 quedaba casi negro y se puso 10/255 (20-10-2026).
          */
-        const val NIGHT_BRIGHTNESS = 10f / 255f
+        const val NIGHT_BRIGHTNESS = 1f / 255f
 
         /** Brillo máximo (180 de 255, ~70 %): menos consumo de pico y de calor; apenas se nota de día. */
         const val MAX_BRIGHTNESS = 180f / 255f
