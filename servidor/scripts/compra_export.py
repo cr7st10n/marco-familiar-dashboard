@@ -16,8 +16,9 @@ queda el último fichero bueno). Solo lectura de HA.
 - «casa»: termostato (temperatura, consigna, modo, humedad, pila), temperatura de las estancias (p. ej. sensores de
   los Echo), toldo (sacado en %; si «invertido», HA lo da al revés), la música que suena (o la última pausada) en un
   Echo, las zonas de la climatización («zonas», p. ej. Airzone) y el termo eléctrico («termo», p. ej. Ariston).
-- «seguridad»: solo lectura, cerradura (estado, batería, si está crítica o cargando y, con sensor, la puerta) y alarma
-  (estado de HA: disarmed, armed_away…), de «seguridad» en la configuración. Lo que falte, null.
+- «seguridad»: cerradura (estado, batería, si está crítica o cargando, con sensor la puerta, y «acciones»: si el marco
+  puede bloquear / desbloquear / abrir) y alarma (estado de HA: disarmed, armed_away…; solo lectura), de «seguridad»
+  en la configuración. Lo que falte, null.
 - «cocina»: los electrodomésticos de «cocina.aparatos» (p. ej. Haier con la integración hOn), solo lectura: si están
   en marcha, cuándo acaban («fin») y lo que queda, fase y programa, puerta, temperaturas del frigorífico, si la placa
   está encendida o caliente y avisos (sal, abrillantador, puerta del frigorífico). «terminado_desde» marca cuándo acabó
@@ -344,7 +345,7 @@ except Exception:
 
 
 def seguridad_export(cfg):
-    """Solo lectura: cerradura (estado de HA, batería, puerta) y alarma. Lo que no haya (null en la configuración, la
+    """Cerradura (estado de HA, batería, puerta y si admite órdenes desde el marco) y alarma (solo lectura). Lo que no haya (null en la configuración, la
     entidad aún no existe o HA no responde) queda en None; sin «seguridad» en la configuración, None entero."""
     if not cfg:
         return None
@@ -367,7 +368,9 @@ def seguridad_export(cfg):
         out["cerradura"] = {"nombre": c.get("nombre") or "Puerta", "estado": leer(c["entidad"]),
                             "bateria": leer(c.get("bateria"), numero), "bateria_critica": leer(c.get("bateria_critica"), on),
                             "cargando": leer(c.get("cargando"), on),
-                            "puerta": leer(c.get("puerta"), lambda v: "abierta" if v == "on" else "cerrada")}
+                            "puerta": leer(c.get("puerta"), lambda v: "abierta" if v == "on" else "cerrada"),
+                            # El marco solo enseña los botones (bloquear, desbloquear, abrir con PIN) si se permiten
+                            "acciones": c.get("acciones") is True}
     a = cfg.get("alarma")
     if a and a.get("entidad"):
         out["alarma"] = {"nombre": a.get("nombre") or "Alarma", "estado": leer(a["entidad"])}

@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -31,14 +32,23 @@ import com.lito.planify.dashboard.ui.theme.Palette
 import com.lito.planify.dashboard.ui.theme.Type
 import java.time.LocalDateTime
 
-/** Pestaña Casa: la cerradura (estado, batería y, con sensor, la puerta) y la alarma. Solo para mirar: sin botones. */
+/**
+ * Pestaña Casa: la cerradura (estado, batería y, con sensor, la puerta) y la alarma. La alarma, solo para mirar; la
+ * cerradura, si el servidor lo permite (`acciones`), con Bloquear, Desbloquear y Abrir ([onOpen] pide el PIN de padres).
+ */
 @Composable
-internal fun SecurityPanel(security: Security, now: LocalDateTime, modifier: Modifier) {
+internal fun SecurityPanel(
+    security: Security, now: LocalDateTime, modifier: Modifier,
+    doorBusy: String? = null, doorError: String? = null, onDoor: (String) -> Unit = {}, onOpen: () -> Unit = {}
+) {
     val alert = security.alert(now)
     Panel(modifier, compact = true) {
         CardHeader("Seguridad", Icons.Outlined.Shield, if (alert != null) Red else Green, compact = true)
         Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            security.cerradura?.let { LockRow(it, now) }
+            security.cerradura?.let { lock ->
+                LockRow(lock, now)
+                if (lock.acciones == true) DoorButtons(doorBusy, doorError, onDoor, onOpen)
+            }
             security.alarma?.let { AlarmRow(it) }
         }
     }
@@ -59,6 +69,19 @@ private fun LockRow(lock: DoorLock, now: LocalDateTime) {
     }
     lock.puerta?.let { door ->
         StatusRow("🚪", "Puerta", if (door == "abierta") "Abierta" else "Cerrada", if (door == "abierta" && isNight(now)) Red else Palette.Ink)
+    }
+}
+
+/** Bloquear y Desbloquear van directos; Abrir (el pestillo) pasa por el PIN de padres. Mientras se envía, esperan. */
+@Composable
+private fun DoorButtons(busy: String?, error: String?, onDoor: (String) -> Unit, onOpen: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.alpha(if (busy != null) 0.5f else 1f)) {
+            Chip("Bloquear", selected = false, color = Green, modifier = Modifier.weight(1f)) { if (busy == null) onDoor("bloquear") }
+            Chip("Desbloquear", selected = false, color = Palette.Warm, modifier = Modifier.weight(1.3f)) { if (busy == null) onDoor("desbloquear") }
+            Chip("Abrir puerta", selected = false, color = Red, modifier = Modifier.weight(1.3f)) { if (busy == null) onOpen() }
+        }
+        error?.let { Text(it, style = Type.Small.copy(color = Red)) }
     }
 }
 
