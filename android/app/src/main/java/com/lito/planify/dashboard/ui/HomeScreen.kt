@@ -23,6 +23,11 @@ import androidx.compose.material.icons.outlined.Thermostat
 import androidx.compose.material.icons.outlined.Upcoming
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -55,7 +60,10 @@ class HomeCallbacks(
     val onAwning: (String) -> Unit = {},
     val onMusic: (String, String) -> Unit = { _, _ -> },
     val onHeaterTemp: (Double) -> Unit = {},
-    val onHeaterBoost: (Boolean) -> Unit = {}
+    val onHeaterBoost: (Boolean) -> Unit = {},
+    /** Cerradura: acción («bloquear», «desbloquear», «abrir») y, para abrir, el PIN de padres. */
+    val onDoor: (String, String?) -> Unit = { _, _ -> },
+    val onClearDoorError: () -> Unit = {}
 )
 
 /**
@@ -272,27 +280,51 @@ fun HomeEnergyScreen(state: UiState, actions: HomeCallbacks) {
     val now = state.now
     val prices = state.energy?.prices.orEmpty()
     val car = state.shopping?.coche
-    ScreenPadding {
-        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            Column(Modifier.weight(1.2f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                // Con el precio de mañana publicado (≈20:30), las próximas 24 h; si no, el día de hoy
-                val tomorrowKnown = prices.any { it.time.toLocalDate() == now.toLocalDate().plusDays(1) }
-                PricePanel(if (tomorrowKnown) "Luz · próximas 24 h" else "Luz hoy", priceWindow(prices, now), now, Modifier.fillMaxWidth().weight(1f), big = true)
-                BestHoursPanel(prices, now, Modifier.fillMaxWidth(), state.carCharge)
+    // «Abrir puerta» pide el PIN de padres; [openSent]: ya se mandó (si falla, el teclado se queda para repetir)
+    var opening by remember { mutableStateOf(false) }
+    var openSent by remember { mutableStateOf(false) }
+    LaunchedEffect(state.doorBusy) {
+        if (state.doorBusy == null && openSent) {
+            openSent = false
+            if (state.doorError == null) opening = false
+        }
+    }
+    Box(Modifier.fillMaxSize()) {
+        ScreenPadding {
+            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                Column(Modifier.weight(1.2f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                    // Con el precio de mañana publicado (≈20:30), las próximas 24 h; si no, el día de hoy
+                    val tomorrowKnown = prices.any { it.time.toLocalDate() == now.toLocalDate().plusDays(1) }
+                    PricePanel(if (tomorrowKnown) "Luz · próximas 24 h" else "Luz hoy", priceWindow(prices, now), now, Modifier.fillMaxWidth().weight(1f), big = true)
+                    BestHoursPanel(prices, now, Modifier.fillMaxWidth(), state.carCharge)
+                }
+                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                    state.shopping?.seguridad?.let {
+                        SecurityPanel(
+                            it, now, Modifier.fillMaxWidth(), doorBusy = state.doorBusy, doorError = state.doorError.takeIf { !opening },
+                            onDoor = { accion -> actions.onDoor(accion, null) },
+                            onOpen = { actions.onClearDoorError(); opening = true }
+                        )
+                    }
+                    ZonesPanel(casa?.zonas, Modifier.fillMaxWidth().weight(1f))
+                    WaterHeaterPanel(casa?.termo, actions, Modifier.fillMaxWidth())
+                }
+                Column(Modifier.weight(0.95f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                    if (car?.bateria != null) CarPanel(car, Modifier.fillMaxWidth()) else CarAsleepPanel(car, Modifier.fillMaxWidth())
+                    state.shopping?.moto?.let { MotoPanel(it, Modifier.fillMaxWidth()) }
+                    casa?.clima?.let { ClimatePanel(it, casa.estancias.orEmpty(), actions, Modifier.fillMaxWidth().weight(1f), compact = true) }
+                    casa?.toldo?.let { AwningPanel(it, actions, Modifier.fillMaxWidth()) }
+                    if (casa?.clima == null) Box(Modifier.weight(1f))
+                    ComingSoonRow(Modifier.fillMaxWidth())
+                }
             }
-            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                state.shopping?.seguridad?.let { SecurityPanel(it, now, Modifier.fillMaxWidth()) }
-                ZonesPanel(casa?.zonas, Modifier.fillMaxWidth().weight(1f))
-                WaterHeaterPanel(casa?.termo, actions, Modifier.fillMaxWidth())
-            }
-            Column(Modifier.weight(0.95f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                if (car?.bateria != null) CarPanel(car, Modifier.fillMaxWidth()) else CarAsleepPanel(car, Modifier.fillMaxWidth())
-                state.shopping?.moto?.let { MotoPanel(it, Modifier.fillMaxWidth()) }
-                casa?.clima?.let { ClimatePanel(it, casa.estancias.orEmpty(), actions, Modifier.fillMaxWidth().weight(1f), compact = true) }
-                casa?.toldo?.let { AwningPanel(it, actions, Modifier.fillMaxWidth()) }
-                if (casa?.clima == null) Box(Modifier.weight(1f))
-                ComingSoonRow(Modifier.fillMaxWidth())
-            }
+        }
+        if (opening) {
+            PinOverlay(
+                "🚪 Abrir ${state.shopping?.seguridad?.cerradura?.nombre?.lowercase() ?: "la puerta"}", Red, "puerta",
+                busy = state.doorBusy != null, error = state.doorError,
+                onPin = { openSent = true; actions.onDoor("abrir", it) }
+            ) { opening = false }
         }
     }
 }

@@ -69,6 +69,10 @@ data class UiState(
     val choreBusy: String? = null,
     /** Por qué falló lo último que se envió de tareas o recompensas («PIN incorrecto»…); null si fue bien. */
     val choreError: String? = null,
+    /** Orden a la cerradura que se está enviando («bloquear», «desbloquear», «abrir»); sus botones esperan. */
+    val doorBusy: String? = null,
+    /** Por qué falló la última orden a la cerradura («PIN incorrecto»…); null si fue bien. */
+    val doorError: String? = null,
     val location: Location? = null,
     val schedule: Schedule = Schedule(),
     val brightness: Float? = null,
@@ -332,6 +336,41 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         updateHome { it.copy(termo = it.termo?.copy(boost = on)) }
         sendHome("termo", mapOf("boost" to on))
     }
+
+    /**
+     * Cerradura: «bloquear», «desbloquear» o «abrir» (abre el pestillo; el servidor exige el PIN de padres). Si va bien,
+     * se pinta «Cerrando…», «Quitando la llave…» o «Abriendo…» hasta que compra.json traiga el estado nuevo.
+     */
+    fun door(accion: String, pin: String? = null) {
+        val url = icsConfig.choresUrl ?: return
+        val token = icsConfig.choresToken ?: return
+        if (_state.value.doorBusy != null) return
+        _state.update { it.copy(doorBusy = accion, doorError = null) }
+        viewModelScope.launch {
+            val body = buildMap<String, Any> { put("accion", accion); pin?.let { put("pin", it) } }
+            val code = runCatching { api.homeAction(url + "casa/puerta", token, body).code() }.getOrNull()
+            if (code == 200) {
+                val moving = when (accion) { "bloquear" -> "locking"; "desbloquear" -> "unlocking"; else -> "opening" }
+                _state.update { s ->
+                    s.copy(shopping = s.shopping?.let { l ->
+                        val sec = l.seguridad
+                        val lock = sec?.cerradura
+                        if (sec != null && lock != null) l.copy(seguridad = sec.copy(cerradura = lock.copy(estado = moving))) else l
+                    })
+                }
+            }
+            _state.update {
+                it.copy(doorBusy = null, doorError = when (code) {
+                    200 -> null
+                    403 -> "PIN incorrecto (o bloqueado unos minutos)"
+                    null -> "Sin conexión"
+                    else -> "La cerradura no ha respondido"
+                })
+            }
+        }
+    }
+
+    fun clearDoorError() = _state.update { it.copy(doorError = null) }
 
     /** Lo pulsado se ve enseguida: HA tarda unos segundos en confirmarlo y compra.json, hasta un minuto. */
     private fun updateHome(change: (com.lito.planify.dashboard.data.HomeStatus) -> com.lito.planify.dashboard.data.HomeStatus) {

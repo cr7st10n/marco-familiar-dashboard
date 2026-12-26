@@ -85,7 +85,9 @@ class MainActivity : ComponentActivity() {
             onAwning = viewModel::homeAwning,
             onMusic = viewModel::homeMusic,
             onHeaterTemp = viewModel::heaterSetpoint,
-            onHeaterBoost = viewModel::heaterBoost
+            onHeaterBoost = viewModel::heaterBoost,
+            onDoor = viewModel::door,
+            onClearDoorError = viewModel::clearDoorError
         )
         val timers = TimerCallbacks(
             onAdd = viewModel::timerAdd,

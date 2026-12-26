@@ -183,12 +183,13 @@ data class Appliance(
     val temp: Double? = null
 )
 
-/** Seguridad de la casa (compra.json «seguridad»), solo para mirar: el marco no abre ni desarma nada. */
+/** Seguridad de la casa (compra.json «seguridad»). La alarma, solo para mirar; la cerradura, con botones si `acciones`. */
 data class Security(val cerradura: DoorLock? = null, val alarma: Alarm? = null)
 
 /**
  * Cerradura: `estado` de HA (locked, unlocked, open, jammed, locking…; null si aún no ha informado), batería en %,
- * si está crítica o cargando y, con sensor de puerta, `puerta` «abierta» o «cerrada».
+ * si está crítica o cargando y, con sensor de puerta, `puerta` «abierta» o «cerrada». `acciones`: el servidor acepta
+ * bloquear, desbloquear y abrir (este, con el PIN de padres).
  */
 data class DoorLock(
     val nombre: String? = null,
@@ -196,7 +197,8 @@ data class DoorLock(
     val bateria: Double? = null,
     val bateria_critica: Boolean? = null,
     val cargando: Boolean? = null,
-    val puerta: String? = null
+    val puerta: String? = null,
+    val acciones: Boolean? = null
 )
 
 /** Alarma: `estado` de HA (disarmed, armed_home, armed_away, armed_night, arming, pending, triggered…). */

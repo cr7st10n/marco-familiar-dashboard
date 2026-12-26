@@ -23,6 +23,8 @@ del marco. Home Assistant no se expone: solo se permiten estas operaciones, las 
   POST /casa/musica   {"accion", "altavoz"} → play / pause / next / previous en un Echo, o «volumen» con "nivel" (0–1)
   POST /casa/termo    {"grados"}          → temperatura del agua del termo (grados enteros, entre sus límites)
   POST /casa/termo    {"boost": true|false} → pone el termo en «casa.termo.modo_boost» o lo devuelve a «modo_normal»
+  POST /casa/puerta   {"accion"[, "pin"]}  → cerradura (con «seguridad.cerradura.acciones»): bloquear / desbloquear, y
+                                          abrir (abre el pestillo) solo con el PIN de padres
 
 Huchas: las de TaskMate (allocate_points_to_pool). Cada niño mete sus estrellas sueltas en la hucha de la recompensa
 que quiere; salen de su saldo en ese momento y ya no se pueden sacar (TaskMate no lo permite): al aprobar el canje con
@@ -73,6 +75,10 @@ TOLDO_ACCIONES = ({"sacar": "close_cover", "recoger": "open_cover", "parar": "st
                   if _CASA.get("toldo", {}).get("invertido") else
                   {"sacar": "open_cover", "recoger": "close_cover", "parar": "stop_cover"})
 TERMO = _CASA.get("termo", {})
+# Cerradura: solo si «seguridad.cerradura.acciones» es true; abrir la puerta pide además el PIN de padres
+_CERRADURA = (CFG.get("seguridad") or {}).get("cerradura") or {}
+CERRADURA = _CERRADURA.get("entidad", "") if _CERRADURA.get("acciones") is True else ""
+PUERTA_ACCIONES = {"bloquear": "lock", "desbloquear": "unlock", "abrir": "open"}
 MUSICA_ACCIONES = {"play": "media_play", "pause": "media_pause", "next": "media_next_track", "previous": "media_previous_track"}
 PIN_FALLOS, PIN_BLOQUEO = int(_TAREAS.get("pin_fallos", 5)), int(_TAREAS.get("pin_bloqueo_min", 15)) * 60
 _pin = {"fallos": 0, "hasta": 0.0}
@@ -329,6 +335,17 @@ class Handler(BaseHTTPRequestHandler):
                 if not lo <= grados <= hi or grados % 1:
                     return self.reply(400, {"error": f"temperatura entre {lo:g} y {hi:g}, en grados enteros"})
                 ha("/api/services/water_heater/set_temperature", {"entity_id": TERMO["entidad"], "temperature": grados})
+        elif que == "puerta":
+            servicio = PUERTA_ACCIONES.get(str(body.get("accion", "")))
+            if not CERRADURA:
+                return self.reply(404, {"error": "la cerradura no admite órdenes"})
+            if not servicio:
+                return self.reply(400, {"error": "acción no válida"})
+            if servicio == "open":
+                motivo = pin_ok(str(body.get("pin", "")))
+                if motivo:
+                    return self.reply(403, {"error": motivo})
+            ha(f"/api/services/lock/{servicio}", {"entity_id": CERRADURA})
         else:
             return self.reply(404, {"error": "no existe"})
         self.reply(200, {"ok": True})
