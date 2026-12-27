@@ -259,6 +259,28 @@ internal fun CarStatus.asleepText(): String? {
 internal fun carLogo(car: CarStatus?): ImageVector? =
     if (car?.modelo?.contains("tesla", ignoreCase = true) == true) ImageVector.vectorResource(R.drawable.ic_tesla) else null
 
+/**
+ * Lo que falta para llegar al límite de carga: «80 % en 2 h 15 min» (o «en 45 min» si no se sabe el límite).
+ * Sale del sensor del coche con la hora a la que acabará; null si no carga o no lo da.
+ */
+internal fun chargeRemaining(car: CarStatus, now: java.time.Instant = java.time.Instant.now()): String? {
+    if (!car.cargando || car.dormido) return null
+    val end = car.fin_carga?.let { runCatching { java.time.OffsetDateTime.parse(it).toInstant() }.getOrNull() } ?: return null
+    val min = java.time.Duration.between(now, end).toMinutes().coerceAtLeast(0)
+    val time = when {
+        min < 1 -> "casi"
+        min < 60 -> "$min min"
+        min % 60 == 0L -> "${min / 60} h"
+        else -> "${min / 60} h ${min % 60} min"
+    }
+    val target = car.limite?.let { "${it.toInt()} %" }
+    return when {
+        min < 1 -> (target?.let { "$it: " } ?: "") + "casi listo"
+        target != null -> "$target en $time"
+        else -> "Listo en $time"
+    }
+}
+
 /** El coche: batería grande, autonomía, si está enchufado o cargando, kilómetros y la presión de cada rueda. */
 @Composable
 internal fun CarPanel(car: CarStatus, modifier: Modifier) {
@@ -273,13 +295,9 @@ internal fun CarPanel(car: CarStatus, modifier: Modifier) {
         }
         // Mientras carga: lo que lleva metido y cuándo acabará (el Policharger no tiene datos propios: los da el coche)
         if (car.cargando && !car.dormido) {
-            val full = car.fin_carga?.let { runCatching { java.time.OffsetDateTime.parse(it).atZoneSameInstant(java.time.ZoneId.systemDefault()).toLocalTime() }.getOrNull() }
-            if (car.energia_kwh != null || full != null) {
-                Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    car.energia_kwh?.let { CarFact("🔋", "+" + String.format(Spanish, "%.1f", it) + " kWh", Modifier.weight(1f)) }
-                    full?.let { CarFact("🏁", "Lleno a las ${it.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))}", Modifier.weight(1f)) }
-                }
-            }
+            // Una sola ficha a lo ancho: «100 % en 11 h 52 min · +0,4 kWh» (en media no cabe)
+            val text = listOfNotNull(chargeRemaining(car), car.energia_kwh?.let { "+" + String.format(Spanish, "%.1f", it) + " kWh" }).joinToString(" · ")
+            if (text.isNotEmpty()) CarFact("🏁", text, Modifier.fillMaxWidth().padding(top = 10.dp))
         }
         car.ruedas_bar?.takeIf { it.size == 4 }?.let { r ->
             // Las cuatro ruedas como se ven desde arriba: delanteras arriba

@@ -161,6 +161,8 @@ try:
             # Un interruptor («on») o un límite de carga en % (number de Tesla Fleet): al 100 % = cargar hasta el final
             v = state(ent["cargar_100"])
             coche["cargar_100"] = v == "on" or (numero(v) or 0) >= 100
+            if numero(v) is not None:
+                coche["limite"] = numero(v)  # hasta qué % cargará (para «80 % en 2 h 15 min»)
         except Exception:
             pass
     if ent.get("potencia"):

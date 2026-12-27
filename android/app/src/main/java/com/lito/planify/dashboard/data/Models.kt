@@ -106,6 +106,8 @@ data class CarStatus(
     /** Solo cargando: energía metida en esta carga (kWh) y cuándo estará lleno (ISO). */
     val energia_kwh: Double? = null,
     val fin_carga: String? = null,
+    /** Límite de carga marcado en el coche, en % (Tesla: 80 si lo tenéis limitado). */
+    val limite: Double? = null,
     /** Nombre que se enseña del coche; si no viene, «Coche eléctrico». */
     val modelo: String? = null,
     /** El coche duerme y HA no da sus datos: lo de arriba son los últimos buenos, guardados desde [dormido_desde]. */
