@@ -367,7 +367,13 @@ private fun CarTile(state: UiState, modifier: Modifier, onClick: () -> Unit) {
                 car.asleepText()?.let { text ->
                     TileLine("💤 Dormido", Palette.InkSoft)
                     text.substringAfter("Dormido ", "").takeIf { it.isNotEmpty() }?.let { Text(it, style = Type.Small.copy(color = Palette.InkMuted), maxLines = 1) }
-                } ?: TileLine(if (car.cargando) "⚡ Cargando" else if (car.enchufado) "🔌 Enchufado" else "🅿️ Sin enchufar", if (car.cargando) Charging else Palette.Ink)
+                } ?: run {
+                    TileLine(if (car.cargando) "⚡ Cargando" else if (car.enchufado) "🔌 Enchufado" else "🅿️ Sin enchufar", if (car.cargando) Charging else Palette.Ink)
+                    // Cargando: lo que falta para el límite («80 % en 2 h 15 min»)
+                    chargeRemaining(car, now.atZone(java.time.ZoneId.systemDefault()).toInstant())?.let {
+                        Text(it, style = Type.Small.copy(color = Charging, fontWeight = FontWeight.SemiBold), maxLines = 1)
+                    }
+                }
                 window?.let { (from, to, _) ->
                     val day = when (from.toLocalDate()) { now.toLocalDate() -> "hoy"; now.toLocalDate().plusDays(1) -> "mañana"; else -> from.toLocalDate().shortLabel().lowercase(Spanish) }
                     Text("Cargar $day ${from.format(HourMinute)}–${to.format(HourMinute)}", style = Type.Small.copy(color = Palette.InkSoft), maxLines = 2)
