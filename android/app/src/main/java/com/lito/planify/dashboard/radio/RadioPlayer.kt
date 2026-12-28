@@ -14,17 +14,18 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import com.lito.planify.dashboard.R
 
-/** Una emisora de internet: nombre, color de su botón y el enlace directo a su emisión. */
-data class Station(val id: String, val name: String, val color: Long, val url: String)
+/** Una emisora de internet: nombre, color, logo y el enlace directo a su emisión. */
+data class Station(val id: String, val name: String, val color: Long, val logo: Int, val url: String)
 
 /** Las emisoras de la familia (enlaces públicos de cada emisora, probados en 2026-12). */
 val Stations = listOf(
-    Station("rac1", "RAC1", 0xFFE30613, "https://playerservices.streamtheworld.com/api/livestream-redirect/RAC_1.mp3"),
-    Station("catradio", "Catalunya Ràdio", 0xFF0057A8, "https://shoutcast.ccma.cat/ccma/catalunyaradioHD.mp3"),
-    Station("ser", "Cadena SER", 0xFF00A3E0, "https://playerservices.streamtheworld.com/api/livestream-redirect/CADENASER.mp3"),
-    Station("cope", "COPE", 0xFF1D3F8F, "https://net1-cope-rrcast.flumotion.com/cope/net1.mp3"),
-    Station("marca", "Radio Marca", 0xFFD4002A, "https://playerservices.streamtheworld.com/api/livestream-redirect/RADIOMARCA_NACIONAL.mp3"),
+    Station("rac1", "RAC1", 0xFFE30613, R.drawable.radio_rac1, "https://playerservices.streamtheworld.com/api/livestream-redirect/RAC_1.mp3"),
+    Station("catradio", "Catalunya Ràdio", 0xFFF2B400, R.drawable.radio_catradio, "https://shoutcast.ccma.cat/ccma/catalunyaradioHD.mp3"),
+    Station("ser", "Cadena SER", 0xFF6B6B6B, R.drawable.radio_ser, "https://playerservices.streamtheworld.com/api/livestream-redirect/CADENASER.mp3"),
+    Station("cope", "COPE", 0xFF123C8C, R.drawable.radio_cope, "https://net1-cope-rrcast.flumotion.com/cope/net1.mp3"),
+    Station("marca", "Radio Marca", 0xFF0A6FD1, R.drawable.radio_marca, "https://playerservices.streamtheworld.com/api/livestream-redirect/RADIOMARCA_NACIONAL.mp3"),
 )
 
 enum class RadioStatus { Stopped, Connecting, Playing, Error }
