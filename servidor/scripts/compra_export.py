@@ -436,6 +436,25 @@ SI_ON = ("on", "true", "1", "open", "opened", "yes")
 LAVADO = ("lavavajillas", "secadora", "lavadora", "lavasecadora")
 
 
+def colgado(ap, ent, crudo, ahora):
+    """«En marcha» imposible: a veces hOn no avisa de que el programa ha terminado y HA se queda con «en marcha». Lo es
+    si ya pasó el inicio («inicio») más la duración del programa («duracion», en minutos) y 15 min de margen, o si el
+    estado de «en_marcha» lleva más de «max_horas_en_marcha» (6 por defecto) sin cambiar."""
+    try:
+        ini, dur = crudo("inicio"), num_or_none(crudo("duracion"))
+        if ini and dur is not None and ahora > datetime.fromisoformat(ini) + timedelta(minutes=dur + 15):
+            return True
+    except (TypeError, ValueError):
+        pass
+    try:
+        desde = full(ent["en_marcha"]).get("last_changed") if "en_marcha" in ent else None
+        if desde and ahora - datetime.fromisoformat(desde) > timedelta(hours=float(ap.get("max_horas_en_marcha", 6))):
+            return True
+    except Exception:
+        pass
+    return False
+
+
 def cocina_export(cfg):
     """Los electrodomésticos de «cocina.aparatos», solo lectura. Cada uno: id, tipo, nombre, modelo, «disponible» y lo
     que dé HA según su tipo; los que tienen programa (lavavajillas, secadora…) también «en_marcha», «fin» (hora de
@@ -494,6 +513,8 @@ def cocina_export(cfg):
             a["en_marcha"] = v is not None and (str(v) in valores if valores else str(v).lower() in SI_ON)
         else:
             a["en_marcha"] = bool(restante and restante > 0)
+        if a["en_marcha"] and colgado(ap, ent, crudo, ahora):
+            a["en_marcha"] = False
         if a["en_marcha"] and restante:
             fin = ahora + timedelta(minutes=restante)
             try:  # la de antes si apenas cambia: así compra.json no se reescribe cada minuto
