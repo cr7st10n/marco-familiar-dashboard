@@ -209,5 +209,12 @@
       {"id": "placa", "tipo": "placa", "nombre": "Placa", "modelo": "Haier (modelo de la placa)", "entidades": {"encendida": null, "caliente": null}},
       {"id": "horno", "tipo": "horno", "nombre": "Micro-horno", "modelo": "Haier (modelo del micro-horno)", "entidades": {"estado": null, "programa": null, "restante": null, "temp": null}}
     ]
+  },
+  "trayecto": {
+    "_nota": "Pestaña «Cole»: casa → destino fijo. coche.entidad: sensor de la integración Waze Travel Time de HA (minutos con tráfico, salida desde el parking); parking_min: minutos fijos para ir al parking y sacar el coche. bus: línea y parada de TMB (código de parada y sentido, de la API de TMB), minutos andando hasta la parada, y desde/hasta (lat,lon) para que el planificador de TMB calcule el trayecto en bus y el último tramo a pie (viaje_min y a_pie_final_min son los valores por si falla). Clave de TMB en secrets/tmb.json: {\"app_id\": …, \"app_key\": …}.",
+    "destino": "Cole",
+    "coche": {"entidad": "sensor.waze_casa_a_cole", "parking_min": 10},
+    "bus": {"linea": "V99", "parada": "1234", "parada_nombre": "Plaça Inventada", "sentido": 1, "a_pie_min": 5,
+            "viaje_min": 12, "a_pie_final_min": 4, "desde": "41.40,2.17", "hasta": "41.41,2.16"}
   }
 }

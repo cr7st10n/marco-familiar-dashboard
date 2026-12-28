@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Kitchen
 import androidx.compose.material.icons.outlined.Radio
+import androidx.compose.material.icons.outlined.School
 import androidx.compose.runtime.collectAsState
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Bolt
@@ -67,6 +68,7 @@ import kotlinx.coroutines.delay
 
 enum class Page(val label: String, val icon: ImageVector) {
     Today("Hoy", Icons.Outlined.Today),
+    School("Cole", Icons.Outlined.School),
     Calendar("Calendario", Icons.Outlined.CalendarMonth),
     Weather("Tiempo", Icons.Outlined.Thermostat),
     Energy("Energía", Icons.Outlined.Bolt),
@@ -92,6 +94,7 @@ private fun Page.available(state: UiState) = when (this) {
     Page.Energy -> false // de momento dentro de «Casa y energía»
     Page.Home -> state.shopping?.casa != null || state.energy != null
     Page.Kitchen -> state.shopping?.cocina != null || state.shopping?.casa?.termo != null
+    Page.School -> state.shopping?.trayecto != null
     else -> true
 }
 
@@ -229,6 +232,7 @@ fun DashboardApp(
                         Page.Tasks -> TasksScreen(state, chores)
                         Page.Kitchen -> KitchenScreen(state, home)
                         Page.Radio -> RadioScreen()
+                        Page.School -> state.shopping?.trayecto?.let { CommuteScreen(it, state.now) }
                         Page.Settings -> SettingsScreen(state, actions, settings)
                     }
                 }

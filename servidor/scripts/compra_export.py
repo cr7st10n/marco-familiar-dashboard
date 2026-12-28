@@ -27,10 +27,13 @@ queda el último fichero bueno). Solo lectura de HA.
   Sin datos en HA todavía: «disponible»: false (el marco pone «pendiente de conectar»).
 - «listas»: cada lista de «listas_marco» con nombre, color y elementos; las tareas de Todoist con su fecha
   («vence»), ordenadas: primero las que tienen fecha (las más próximas antes) y luego el resto.
+- «trayecto»: de «trayecto» en la configuración (p. ej. casa → cole): en coche, minutos con tráfico de un sensor de
+  Waze de HA más los fijos del parking; en bus, los próximos pasos en tiempo real por la parada (iBus de TMB, clave en
+  secrets/tmb.json), cuánto dura el bus y el último tramo a pie.
 
 Uso: python3 -I scripts/compra_export.py
 """
-import json, os, sys, tempfile, urllib.request
+import json, os, sys, tempfile, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -514,9 +517,86 @@ def cocina_export(cfg):
 
 cocina = cocina_export(CFG.get("cocina"))
 
+
+# --- Trayecto (p. ej. casa → cole) ----------------------------------------------------------------------------------
+# Coche: el sensor de Waze Travel Time de HA (minutos con tráfico) más «parking_min» fijos (ir al parking y sacar el
+# coche). Bus: los próximos pasos en tiempo real de la línea por la parada (iBus de TMB, secrets/tmb.json con app_id y
+# app_key) y, cada media hora, cuánto dura el trayecto en bus y el último tramo a pie (planificador de TMB). Se publican
+# horas, no minutos: el marco calcula «sal en…» y la hora de llegada al momento. Sin datos, lo que haya de antes.
+def tmb(path, params=None):
+    key = json.load(open(os.path.join(familia.ruta("secretos", "secrets"), "tmb.json")))
+    q = urllib.parse.urlencode({**(params or {}), **key})
+    with urllib.request.urlopen(f"https://api.tmb.cat/v1/{path}?{q}", timeout=20) as r:
+        return json.load(r)
+
+
+def trayecto_export(cfg):
+    if not cfg:
+        return None
+    prev = anterior().get("trayecto") or {}
+    ahora = datetime.now().astimezone()
+    out = {"destino": cfg.get("destino", "Destino")}
+    c = cfg.get("coche")
+    if c:
+        car = {"parking_min": c.get("parking_min", 0), "min": None, "ruta": None, "km": None}
+        try:
+            s = full(c["entidad"])
+            v = numero(s.get("state"))
+            if v is not None:
+                a = s.get("attributes", {})
+                car.update(min=round(v, 1), ruta=a.get("route"), km=round(numero(a.get("distance")) or 0, 1) or None)
+        except Exception:
+            pass
+        if car["min"] is None and (prev.get("coche") or {}).get("min") is not None:
+            car = {**prev["coche"], "parking_min": car["parking_min"]}
+        out["coche"] = car
+    b = cfg.get("bus")
+    if b:
+        pb = prev.get("bus") or {}
+        bus = {"linea": b.get("linea"), "parada": b.get("parada_nombre"), "a_pie_min": b.get("a_pie_min", 0),
+               "viaje_min": pb.get("viaje_min") or b.get("viaje_min"),
+               "a_pie_final_min": pb.get("a_pie_final_min") or b.get("a_pie_final_min"),
+               "plan_desde": pb.get("plan_desde"), "pasos": None}
+        # Próximos buses de la línea y sentido en la parada
+        try:
+            d = tmb(f"itransit/bus/parades/{b['parada']}")
+            pasos = []
+            for par in d.get("parades", []):
+                for lt in par.get("linies_trajectes", []):
+                    if lt.get("nom_linia") == b.get("linea") and (b.get("sentido") is None or lt.get("id_sentit") == b["sentido"]):
+                        pasos += [pb_["temps_arribada"] for pb_ in lt.get("propers_busos", []) if pb_.get("temps_arribada")]
+            bus["pasos"] = [datetime.fromtimestamp(t / 1000, timezone.utc).astimezone().isoformat(timespec="seconds")
+                            for t in sorted(pasos)]
+        except Exception:
+            # Sin respuesta: los pasos de antes que aún no han pasado
+            bus["pasos"] = [t for t in (pb.get("pasos") or []) if datetime.fromisoformat(t) > ahora] or None
+        # Duración del trayecto en bus y del último tramo a pie, cada media hora (cambia con el tráfico y la hora)
+        try:
+            viejo = not bus["plan_desde"] or ahora - datetime.fromisoformat(bus["plan_desde"]) > timedelta(minutes=30)
+            if viejo and b.get("desde") and b.get("hasta"):
+                plan = tmb("planner/plan", {"fromPlace": b["desde"], "toPlace": b["hasta"], "date": ahora.strftime("%m-%d-%Y"),
+                                            "time": ahora.strftime("%I:%M%p").lower(), "mode": "TRANSIT,WALK",
+                                            "arriveBy": "false", "numItineraries": 3})
+                for it in plan.get("plan", {}).get("itineraries", []):
+                    legs = it.get("legs", [])
+                    buses = [l for l in legs if l.get("mode") == "BUS"]
+                    if len(buses) == 1 and buses[0].get("routeShortName") in (None, b.get("linea")):
+                        i = legs.index(buses[0])
+                        bus["viaje_min"] = round(buses[0]["duration"] / 60)
+                        bus["a_pie_final_min"] = round(sum(l["duration"] for l in legs[i + 1:]) / 60)
+                        bus["plan_desde"] = ahora.isoformat(timespec="seconds")
+                        break
+        except Exception:
+            pass
+        out["bus"] = bus
+    return out
+
+
+trayecto = trayecto_export(CFG.get("trayecto"))
+
 data = {"items": [{"producto": i["producto"], "detalle": i["detalle"]} for i in compra], "listas": listas, "coche": coche,
         "moto": moto, "casa": casa, "frecuentes": frecuentes, "seguridad": seguridad,
-        "cocina": cocina}
+        "cocina": cocina, "trayecto": trayecto}
 try:
     old = json.load(open(OUT))
     if {k: old.get(k) for k in data} == data:
