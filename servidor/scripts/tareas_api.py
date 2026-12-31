@@ -22,6 +22,9 @@ del marco. Home Assistant no se expone: solo se permiten estas operaciones, las 
   POST /casa/toldo    {"accion"}          → sacar / recoger / parar (con «invertido», al revés en HA)
   POST /casa/musica   {"accion", "altavoz"} → play / pause / next / previous en un Echo, o «volumen» con "nivel" (0–1)
   POST /casa/termo    {"grados"}          → temperatura del agua del termo (grados enteros, entre sus límites)
+  POST /casa/zona     {"zona", "grados"}  → consigna de una zona del clima (posición en «casa.zonas»), entre sus
+                                            límites y de medio en medio grado
+  POST /casa/zona     {"zona", "encendida": true|false} → enciende o apaga esa zona
   POST /casa/termo    {"boost": true|false} → pone el termo en «casa.termo.modo_boost» o lo devuelve a «modo_normal»
   POST /casa/puerta   {"accion"[, "pin"]}  → cerradura (con «seguridad.cerradura.acciones»): bloquear / desbloquear, y
                                           abrir (abre el pestillo) solo con el PIN de padres
@@ -75,6 +78,7 @@ TOLDO_ACCIONES = ({"sacar": "close_cover", "recoger": "open_cover", "parar": "st
                   if _CASA.get("toldo", {}).get("invertido") else
                   {"sacar": "open_cover", "recoger": "close_cover", "parar": "stop_cover"})
 TERMO = _CASA.get("termo", {})
+ZONAS = [z.get("entidad") for z in _CASA.get("zonas") or [] if isinstance(z, dict)]
 # Cerradura: solo si «seguridad.cerradura.acciones» es true; abrir la puerta pide además el PIN de padres
 _CERRADURA = (CFG.get("seguridad") or {}).get("cerradura") or {}
 CERRADURA = _CERRADURA.get("entidad", "") if _CERRADURA.get("acciones") is True else ""
@@ -335,6 +339,28 @@ class Handler(BaseHTTPRequestHandler):
                 if not lo <= grados <= hi or grados % 1:
                     return self.reply(400, {"error": f"temperatura entre {lo:g} y {hi:g}, en grados enteros"})
                 ha("/api/services/water_heater/set_temperature", {"entity_id": TERMO["entidad"], "temperature": grados})
+        elif que == "zona":
+            # Solo las zonas de «casa.zonas», por su posición: nunca otra entidad
+            try:
+                ent = ZONAS[int(body.get("zona"))]
+            except (TypeError, ValueError, IndexError):
+                ent = None
+            if not ent:
+                return self.reply(400, {"error": "zona no válida"})
+            if "encendida" in body:
+                if not isinstance(body["encendida"], bool):
+                    return self.reply(400, {"error": "encendida: true o false"})
+                ha(f"/api/services/climate/{'turn_on' if body['encendida'] else 'turn_off'}", {"entity_id": ent})
+            else:
+                try:
+                    grados = float(body.get("grados"))
+                except (TypeError, ValueError):
+                    return self.reply(400, {"error": "grados no válidos"})
+                a = attrs(ent)
+                lo, hi = float(a.get("min_temp", 15)), float(a.get("max_temp", 30))
+                if not lo <= grados <= hi or (grados * 2) % 1:
+                    return self.reply(400, {"error": f"consigna entre {lo:g} y {hi:g}, de medio en medio grado"})
+                ha("/api/services/climate/set_temperature", {"entity_id": ent, "temperature": grados})
         elif que == "puerta":
             servicio = PUERTA_ACCIONES.get(str(body.get("accion", "")))
             if not CERRADURA:

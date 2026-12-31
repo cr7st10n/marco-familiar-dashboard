@@ -68,7 +68,7 @@
     },
     "_nota_zonas": "Zonas de la climatización (climate.* de cada zona, p. ej. de la integración Airzone), solo para ver. Si una entidad aún no existe, el marco la enseña «sin datos».",
     "zonas": [
-      {"entidad": "climate.salon", "nombre": "Salón"},
+      {"entidad": "climate.salon", "nombre": "Salón", "bateria": "sensor.salon_bateria"},
       {"entidad": "climate.cocina", "nombre": "Cocina"},
       {"entidad": "climate.dormitorio", "nombre": "Dormitorio"},
       {"entidad": "climate.ninos", "nombre": "Niños"}

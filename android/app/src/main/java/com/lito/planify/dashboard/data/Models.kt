@@ -138,7 +138,14 @@ data class Zone(
     val consigna: Double? = null,
     val modo: String? = null,
     val accion: String? = null,
-    val humedad: Double? = null
+    val humedad: Double? = null,
+    /** Posición en la configuración del servidor: con ella se enciende, se apaga o se cambia la consigna. */
+    val id: Int? = null,
+    val min: Double? = null,
+    val max: Double? = null,
+    val paso: Double? = null,
+    /** Pila del termostato de la zona, en %. */
+    val bateria: Double? = null
 )
 
 /**

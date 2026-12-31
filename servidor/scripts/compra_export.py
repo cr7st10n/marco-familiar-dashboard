@@ -293,10 +293,12 @@ except Exception:
     pass
 
 
-def zona(z):
-    """Una zona de la climatización (climate.*, p. ej. de Airzone): temperatura, consigna, modo y qué hace ahora. Si la
-    entidad aún no existe o no responde, solo el nombre (el marco la enseña «sin datos»)."""
-    out = {"nombre": z.get("nombre") or "Zona"}
+def zona(z, i=None):
+    """Una zona de la climatización (climate.*, p. ej. de Airzone): temperatura, consigna (con sus límites y el paso),
+    modo, qué hace ahora, humedad y la pila del termostato («bateria», si está). «id» es su posición en «casa.zonas»:
+    con ella el marco la enciende, la apaga o le cambia la consigna (tareas_api, POST /casa/zona). Si la entidad aún no
+    existe o no responde, solo el nombre (el marco la enseña «sin datos»)."""
+    out = {"id": i, "nombre": z.get("nombre") or "Zona"}
     try:
         c = full(z["entidad"])
     except Exception:
@@ -305,7 +307,14 @@ def zona(z):
         return out
     a = c["attributes"]
     out.update({"temp": num_or_none(a.get("current_temperature")), "consigna": num_or_none(a.get("temperature")),
-                "modo": c["state"], "accion": a.get("hvac_action"), "humedad": num_or_none(a.get("current_humidity"))})
+                "modo": c["state"], "accion": a.get("hvac_action"), "humedad": num_or_none(a.get("current_humidity")),
+                "min": num_or_none(a.get("min_temp")), "max": num_or_none(a.get("max_temp")),
+                "paso": num_or_none(a.get("target_temp_step")) or 0.5})
+    if z.get("bateria"):
+        try:
+            out["bateria"] = num_or_none(state(z["bateria"]))
+        except Exception:
+            pass
     return out
 
 
@@ -359,7 +368,7 @@ def proximas_duchas(programa, ahora, cuantas=3):
 
 # Climatización por zonas y termo: con la configuración puesta, salen aunque HA aún no los tenga (el marco lo dice)
 if CASA.get("zonas"):
-    casa["zonas"] = [zona(z) for z in CASA["zonas"]]
+    casa["zonas"] = [zona(z, i) for i, z in enumerate(CASA["zonas"])]
 if CASA.get("termo", {}).get("entidad"):
     casa["termo"] = termo(CASA["termo"])
 try:
