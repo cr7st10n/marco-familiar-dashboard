@@ -27,10 +27,13 @@ queda el último fichero bueno). Solo lectura de HA.
   Sin datos en HA todavía: «disponible»: false (el marco pone «pendiente de conectar»).
 - «listas»: cada lista de «listas_marco» con nombre, color y elementos; las tareas de Todoist con su fecha
   («vence»), ordenadas: primero las que tienen fecha (las más próximas antes) y luego el resto.
+- «trayecto»: de «trayecto» en la configuración (p. ej. casa → cole): en coche, minutos con tráfico de un sensor de
+  Waze de HA más los fijos del parking; en bus, los próximos pasos en tiempo real por la parada (iBus de TMB, clave en
+  secrets/tmb.json), cuánto dura el bus y el último tramo a pie.
 
 Uso: python3 -I scripts/compra_export.py
 """
-import json, os, sys, tempfile, urllib.request
+import json, os, sys, tempfile, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -290,10 +293,12 @@ except Exception:
     pass
 
 
-def zona(z):
-    """Una zona de la climatización (climate.*, p. ej. de Airzone): temperatura, consigna, modo y qué hace ahora. Si la
-    entidad aún no existe o no responde, solo el nombre (el marco la enseña «sin datos»)."""
-    out = {"nombre": z.get("nombre") or "Zona"}
+def zona(z, i=None):
+    """Una zona de la climatización (climate.*, p. ej. de Airzone): temperatura, consigna (con sus límites y el paso),
+    modo, qué hace ahora, humedad y la pila del termostato («bateria», si está). «id» es su posición en «casa.zonas»:
+    con ella el marco la enciende, la apaga o le cambia la consigna (tareas_api, POST /casa/zona). Si la entidad aún no
+    existe o no responde, solo el nombre (el marco la enseña «sin datos»)."""
+    out = {"id": i, "nombre": z.get("nombre") or "Zona"}
     try:
         c = full(z["entidad"])
     except Exception:
@@ -302,7 +307,14 @@ def zona(z):
         return out
     a = c["attributes"]
     out.update({"temp": num_or_none(a.get("current_temperature")), "consigna": num_or_none(a.get("temperature")),
-                "modo": c["state"], "accion": a.get("hvac_action"), "humedad": num_or_none(a.get("current_humidity"))})
+                "modo": c["state"], "accion": a.get("hvac_action"), "humedad": num_or_none(a.get("current_humidity")),
+                "min": num_or_none(a.get("min_temp")), "max": num_or_none(a.get("max_temp")),
+                "paso": num_or_none(a.get("target_temp_step")) or 0.5})
+    if z.get("bateria"):
+        try:
+            out["bateria"] = num_or_none(state(z["bateria"]))
+        except Exception:
+            pass
     return out
 
 
@@ -356,7 +368,7 @@ def proximas_duchas(programa, ahora, cuantas=3):
 
 # Climatización por zonas y termo: con la configuración puesta, salen aunque HA aún no los tenga (el marco lo dice)
 if CASA.get("zonas"):
-    casa["zonas"] = [zona(z) for z in CASA["zonas"]]
+    casa["zonas"] = [zona(z, i) for i, z in enumerate(CASA["zonas"])]
 if CASA.get("termo", {}).get("entidad"):
     casa["termo"] = termo(CASA["termo"])
 try:
@@ -433,6 +445,25 @@ SI_ON = ("on", "true", "1", "open", "opened", "yes")
 LAVADO = ("lavavajillas", "secadora", "lavadora", "lavasecadora")
 
 
+def colgado(ap, ent, crudo, ahora):
+    """«En marcha» imposible: a veces hOn no avisa de que el programa ha terminado y HA se queda con «en marcha». Lo es
+    si ya pasó el inicio («inicio») más la duración del programa («duracion», en minutos) y 15 min de margen, o si el
+    estado de «en_marcha» lleva más de «max_horas_en_marcha» (6 por defecto) sin cambiar."""
+    try:
+        ini, dur = crudo("inicio"), num_or_none(crudo("duracion"))
+        if ini and dur is not None and ahora > datetime.fromisoformat(ini) + timedelta(minutes=dur + 15):
+            return True
+    except (TypeError, ValueError):
+        pass
+    try:
+        desde = full(ent["en_marcha"]).get("last_changed") if "en_marcha" in ent else None
+        if desde and ahora - datetime.fromisoformat(desde) > timedelta(hours=float(ap.get("max_horas_en_marcha", 6))):
+            return True
+    except Exception:
+        pass
+    return False
+
+
 def cocina_export(cfg):
     """Los electrodomésticos de «cocina.aparatos», solo lectura. Cada uno: id, tipo, nombre, modelo, «disponible» y lo
     que dé HA según su tipo; los que tienen programa (lavavajillas, secadora…) también «en_marcha», «fin» (hora de
@@ -491,6 +522,8 @@ def cocina_export(cfg):
             a["en_marcha"] = v is not None and (str(v) in valores if valores else str(v).lower() in SI_ON)
         else:
             a["en_marcha"] = bool(restante and restante > 0)
+        if a["en_marcha"] and colgado(ap, ent, crudo, ahora):
+            a["en_marcha"] = False
         if a["en_marcha"] and restante:
             fin = ahora + timedelta(minutes=restante)
             try:  # la de antes si apenas cambia: así compra.json no se reescribe cada minuto
@@ -514,9 +547,86 @@ def cocina_export(cfg):
 
 cocina = cocina_export(CFG.get("cocina"))
 
+
+# --- Trayecto (p. ej. casa → cole) ----------------------------------------------------------------------------------
+# Coche: el sensor de Waze Travel Time de HA (minutos con tráfico) más «parking_min» fijos (ir al parking y sacar el
+# coche). Bus: los próximos pasos en tiempo real de la línea por la parada (iBus de TMB, secrets/tmb.json con app_id y
+# app_key) y, cada media hora, cuánto dura el trayecto en bus y el último tramo a pie (planificador de TMB). Se publican
+# horas, no minutos: el marco calcula «sal en…» y la hora de llegada al momento. Sin datos, lo que haya de antes.
+def tmb(path, params=None):
+    key = json.load(open(os.path.join(familia.ruta("secretos", "secrets"), "tmb.json")))
+    q = urllib.parse.urlencode({**(params or {}), **key})
+    with urllib.request.urlopen(f"https://api.tmb.cat/v1/{path}?{q}", timeout=20) as r:
+        return json.load(r)
+
+
+def trayecto_export(cfg):
+    if not cfg:
+        return None
+    prev = anterior().get("trayecto") or {}
+    ahora = datetime.now().astimezone()
+    out = {"destino": cfg.get("destino", "Destino")}
+    c = cfg.get("coche")
+    if c:
+        car = {"parking_min": c.get("parking_min", 0), "min": None, "ruta": None, "km": None}
+        try:
+            s = full(c["entidad"])
+            v = numero(s.get("state"))
+            if v is not None:
+                a = s.get("attributes", {})
+                car.update(min=round(v, 1), ruta=a.get("route"), km=round(numero(a.get("distance")) or 0, 1) or None)
+        except Exception:
+            pass
+        if car["min"] is None and (prev.get("coche") or {}).get("min") is not None:
+            car = {**prev["coche"], "parking_min": car["parking_min"]}
+        out["coche"] = car
+    b = cfg.get("bus")
+    if b:
+        pb = prev.get("bus") or {}
+        bus = {"linea": b.get("linea"), "parada": b.get("parada_nombre"), "a_pie_min": b.get("a_pie_min", 0),
+               "viaje_min": pb.get("viaje_min") or b.get("viaje_min"),
+               "a_pie_final_min": pb.get("a_pie_final_min") or b.get("a_pie_final_min"),
+               "plan_desde": pb.get("plan_desde"), "pasos": None}
+        # Próximos buses de la línea y sentido en la parada
+        try:
+            d = tmb(f"itransit/bus/parades/{b['parada']}")
+            pasos = []
+            for par in d.get("parades", []):
+                for lt in par.get("linies_trajectes", []):
+                    if lt.get("nom_linia") == b.get("linea") and (b.get("sentido") is None or lt.get("id_sentit") == b["sentido"]):
+                        pasos += [pb_["temps_arribada"] for pb_ in lt.get("propers_busos", []) if pb_.get("temps_arribada")]
+            bus["pasos"] = [datetime.fromtimestamp(t / 1000, timezone.utc).astimezone().isoformat(timespec="seconds")
+                            for t in sorted(pasos)]
+        except Exception:
+            # Sin respuesta: los pasos de antes que aún no han pasado
+            bus["pasos"] = [t for t in (pb.get("pasos") or []) if datetime.fromisoformat(t) > ahora] or None
+        # Duración del trayecto en bus y del último tramo a pie, cada media hora (cambia con el tráfico y la hora)
+        try:
+            viejo = not bus["plan_desde"] or ahora - datetime.fromisoformat(bus["plan_desde"]) > timedelta(minutes=30)
+            if viejo and b.get("desde") and b.get("hasta"):
+                plan = tmb("planner/plan", {"fromPlace": b["desde"], "toPlace": b["hasta"], "date": ahora.strftime("%m-%d-%Y"),
+                                            "time": ahora.strftime("%I:%M%p").lower(), "mode": "TRANSIT,WALK",
+                                            "arriveBy": "false", "numItineraries": 3})
+                for it in plan.get("plan", {}).get("itineraries", []):
+                    legs = it.get("legs", [])
+                    buses = [l for l in legs if l.get("mode") == "BUS"]
+                    if len(buses) == 1 and buses[0].get("routeShortName") in (None, b.get("linea")):
+                        i = legs.index(buses[0])
+                        bus["viaje_min"] = round(buses[0]["duration"] / 60)
+                        bus["a_pie_final_min"] = round(sum(l["duration"] for l in legs[i + 1:]) / 60)
+                        bus["plan_desde"] = ahora.isoformat(timespec="seconds")
+                        break
+        except Exception:
+            pass
+        out["bus"] = bus
+    return out
+
+
+trayecto = trayecto_export(CFG.get("trayecto"))
+
 data = {"items": [{"producto": i["producto"], "detalle": i["detalle"]} for i in compra], "listas": listas, "coche": coche,
         "moto": moto, "casa": casa, "frecuentes": frecuentes, "seguridad": seguridad,
-        "cocina": cocina}
+        "cocina": cocina, "trayecto": trayecto}
 try:
     old = json.load(open(OUT))
     if {k: old.get(k) for k in data} == data:

@@ -138,7 +138,14 @@ data class Zone(
     val consigna: Double? = null,
     val modo: String? = null,
     val accion: String? = null,
-    val humedad: Double? = null
+    val humedad: Double? = null,
+    /** Posición en la configuración del servidor: con ella se enciende, se apaga o se cambia la consigna. */
+    val id: Int? = null,
+    val min: Double? = null,
+    val max: Double? = null,
+    val paso: Double? = null,
+    /** Pila del termostato de la zona, en %. */
+    val bateria: Double? = null
 )
 
 /**
@@ -275,7 +282,9 @@ data class ShoppingList(
     /** Cerradura y alarma, solo lectura; null si no están configuradas. */
     val seguridad: Security? = null,
     /** Electrodomésticos de la pestaña Cocina, solo lectura; null si no están configurados en el servidor. */
-    val cocina: List<Appliance>? = null
+    val cocina: List<Appliance>? = null,
+    /** Camino de casa a un sitio fijo (el cole), en coche y en bus. */
+    val trayecto: Commute? = null
 ) {
     fun all(): List<FamilyList> = listas ?: listOf(FamilyList(SHOPPING_NAME, SHOPPING_COLOR, items))
     fun shopping(): List<ShoppingItem> = all().firstOrNull { it.nombre == SHOPPING_NAME }?.items.orEmpty()
@@ -488,4 +497,19 @@ data class Daily(
     val wind_speed_10m_max: List<Double?>,
     val sunrise: List<String>,
     val sunset: List<String>
+)
+
+/** Casa → [destino]: en coche (Waze con tráfico + los minutos fijos del parking) y en bus (pasos en tiempo real). */
+data class Commute(val destino: String? = null, val coche: CommuteCar? = null, val bus: CommuteBus? = null)
+
+data class CommuteCar(val parking_min: Double? = null, val min: Double? = null, val ruta: String? = null, val km: Double? = null)
+
+/** [pasos]: horas (ISO) a las que pasan los próximos buses por la parada; el marco calcula cuál da tiempo a coger. */
+data class CommuteBus(
+    val linea: String? = null,
+    val parada: String? = null,
+    val a_pie_min: Double? = null,
+    val viaje_min: Double? = null,
+    val a_pie_final_min: Double? = null,
+    val pasos: List<String>? = null,
 )

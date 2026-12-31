@@ -42,6 +42,7 @@ import com.lito.planify.dashboard.data.Awning
 import com.lito.planify.dashboard.data.Climate
 import com.lito.planify.dashboard.data.Music
 import com.lito.planify.dashboard.data.RoomTemp
+import com.lito.planify.dashboard.data.Zone
 import com.lito.planify.dashboard.ui.theme.Palette
 import com.lito.planify.dashboard.ui.theme.Type
 import kotlin.math.roundToInt
@@ -61,6 +62,9 @@ class HomeCallbacks(
     val onMusic: (String, String) -> Unit = { _, _ -> },
     val onHeaterTemp: (Double) -> Unit = {},
     val onHeaterBoost: (Boolean) -> Unit = {},
+    /** Clima por zonas (Airzone): consigna de una zona y encenderla / apagarla. */
+    val onZoneTemp: (Zone, Double) -> Unit = { _, _ -> },
+    val onZonePower: (Zone, Boolean) -> Unit = { _, _ -> },
     /** Cerradura: acción («bloquear», «desbloquear», «abrir») y, para abrir, el PIN de padres. */
     val onDoor: (String, String?) -> Unit = { _, _ -> },
     val onClearDoorError: () -> Unit = {}
@@ -307,7 +311,7 @@ fun HomeEnergyScreen(state: UiState, actions: HomeCallbacks) {
                         )
                     }
                     // El termo (Ariston) está en la pestaña Aparatos
-                    ZonesPanel(casa?.zonas, Modifier.fillMaxWidth().weight(1f))
+                    ZonesPanel(casa?.zonas, actions, Modifier.fillMaxWidth().weight(1f))
                 }
                 Column(Modifier.weight(0.95f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                     if (car?.bateria != null) CarPanel(car, Modifier.fillMaxWidth()) else CarAsleepPanel(car, Modifier.fillMaxWidth())

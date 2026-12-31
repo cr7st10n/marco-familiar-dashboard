@@ -86,6 +86,8 @@ class MainActivity : ComponentActivity() {
             onMusic = viewModel::homeMusic,
             onHeaterTemp = viewModel::heaterSetpoint,
             onHeaterBoost = viewModel::heaterBoost,
+            onZoneTemp = viewModel::zoneSetpoint,
+            onZonePower = viewModel::zonePower,
             onDoor = viewModel::door,
             onClearDoorError = viewModel::clearDoorError
         )

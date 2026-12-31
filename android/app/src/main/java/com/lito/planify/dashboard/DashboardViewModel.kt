@@ -331,6 +331,21 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         sendHome("termo", mapOf("grados" to g))
     }
 
+    /** Consigna de una zona del clima (Airzone), de medio en medio grado entre sus límites. Se pinta enseguida. */
+    fun zoneSetpoint(zone: com.lito.planify.dashboard.data.Zone, degrees: Double) {
+        val id = zone.id ?: return
+        val g = (Math.round(degrees * 2) / 2.0).coerceIn(zone.min ?: 15.0, zone.max ?: 30.0)
+        updateHome { c -> c.copy(zonas = c.zonas?.map { if (it.id == id) it.copy(consigna = g) else it }) }
+        sendHome("zona", mapOf("zona" to id, "grados" to g))
+    }
+
+    /** Enciende o apaga una zona del clima. Mientras llega el estado real, encendida = en reposo; apagada = off. */
+    fun zonePower(zone: com.lito.planify.dashboard.data.Zone, on: Boolean) {
+        val id = zone.id ?: return
+        updateHome { c -> c.copy(zonas = c.zonas?.map { if (it.id == id) it.copy(modo = if (on) "on" else "off", accion = if (on) "idle" else "off") else it }) }
+        sendHome("zona", mapOf("zona" to id, "encendida" to on))
+    }
+
     /** Boost del termo: lo pone en el modo Boost o lo devuelve al normal (los dos, de la configuración del servidor). */
     fun heaterBoost(on: Boolean) {
         updateHome { it.copy(termo = it.termo?.copy(boost = on)) }

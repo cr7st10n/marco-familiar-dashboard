@@ -1,5 +1,14 @@
 package com.lito.planify.dashboard.ui
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.runtime.remember
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.PowerSettingsNew
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -69,11 +78,13 @@ internal fun heaterMode(mode: String?): String? = when (mode?.uppercase()) {
 internal fun showers(n: Double): String = n.roundToInt().let { "$it ${if (it == 1) "ducha" else "duchas"}" }
 
 /**
- * Pestaña Casa: las zonas de la climatización (Airzone) en una cuadrícula de 2 columnas, cada una con su temperatura
- * grande, la consigna y si calienta o enfría. Solo para mirar. Sin zonas configuradas, el aviso de que falta conectarla.
+ * Pestaña Casa: las zonas de la climatización (Airzone) en una cuadrícula de 2 columnas, cada una de un color según lo
+ * que hace: rojo calentando, azul enfriando, verde encendida pero ya a su temperatura y gris apagada. Con la temperatura
+ * grande, humedad, pila baja, encender / apagar y la consigna con − / + (de medio en medio grado). Sin zonas
+ * configuradas, el aviso de que falta conectarla.
  */
 @Composable
-internal fun ZonesPanel(zones: List<Zone>?, modifier: Modifier) {
+internal fun ZonesPanel(zones: List<Zone>?, actions: HomeCallbacks, modifier: Modifier) {
     Panel(modifier, compact = true) {
         CardHeader("Clima", Icons.Outlined.AcUnit, ClimateBlue, compact = true)
         if (zones.isNullOrEmpty()) {
@@ -83,7 +94,7 @@ internal fun ZonesPanel(zones: List<Zone>?, modifier: Modifier) {
         Column(Modifier.fillMaxWidth().weight(1f).padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             zones.chunked(2).forEach { pair ->
                 Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    pair.forEach { ZoneBox(it, Modifier.weight(1f).fillMaxHeight()) }
+                    pair.forEach { ZoneBox(it, actions, Modifier.weight(1f).fillMaxHeight()) }
                     if (pair.size == 1) Box(Modifier.weight(1f))
                 }
             }
@@ -91,25 +102,81 @@ internal fun ZonesPanel(zones: List<Zone>?, modifier: Modifier) {
     }
 }
 
+/** Color de la zona: rojo si calienta, azul si enfría, verde si está encendida y a su temperatura, gris apagada. */
+private fun Zone.tone(): Color = when {
+    temp == null -> Palette.InkMuted
+    accion == "heating" -> HeatingZone
+    accion == "cooling" || accion == "drying" -> Cooling
+    modo == "off" || accion == "off" -> Palette.InkMuted
+    else -> ZoneOk
+}
+
+private val ZoneOk = Color(0xFF3BA55C)
+
 @Composable
-private fun ZoneBox(z: Zone, modifier: Modifier) {
-    val activity = z.activity()
+private fun ZoneBox(z: Zone, actions: HomeCallbacks, modifier: Modifier) {
+    val on = z.modo != null && z.modo != "off" && z.accion != "off"
+    val tone = z.tone()
+    val shape = RoundedCornerShape(22.dp)
+    val status = when {
+        z.temp == null -> "Sin datos"
+        z.accion == "heating" -> "🔥 Calentando"
+        z.accion == "cooling" -> "❄️ Enfriando"
+        z.accion == "drying" -> "💧 Secando"
+        z.accion == "fan" -> "🌀 Ventilando"
+        !on -> "Apagada"
+        else -> "✓ En su punto"
+    }
     Column(
-        modifier.background(Palette.Highlight, RoundedCornerShape(20.dp)).padding(horizontal = 18.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.Center
+        modifier
+            .background(if (on) tone.copy(alpha = 0.13f) else Palette.Highlight, shape)
+            .border(if (on) 2.dp else 0.dp, if (on) tone.copy(alpha = 0.55f) else Color.Transparent, shape)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
-        Text(z.nombre, style = Type.Small.copy(color = Palette.InkSoft), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(z.temp?.let { "${it.decimal()}°" } ?: "—", style = Type.Large.copy(fontWeight = FontWeight.SemiBold, color = if (z.temp == null) Palette.InkMuted else Palette.Ink), maxLines = 1)
-            z.consigna?.takeIf { z.modo != "off" }?.let {
-                Text("→ ${it.decimal()}°", style = Type.Tiny.copy(color = Palette.InkSoft), maxLines = 1, modifier = Modifier.padding(start = 10.dp, bottom = 6.dp))
+        // Nombre y el botón de encender / apagar
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(z.nombre, style = Type.Small.copy(color = Palette.Ink, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            if (z.id != null && z.temp != null) {
+                Box(
+                    Modifier.size(44.dp).background(if (on) tone else Palette.Card, CircleShape).border(1.dp, if (on) tone else Palette.CardBorder, CircleShape)
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { actions.onZonePower(z, !on) },
+                    contentAlignment = Alignment.Center
+                ) { Icon(Icons.Filled.PowerSettingsNew, if (on) "Apagar" else "Encender", tint = if (on) Color.White else Palette.InkMuted, modifier = Modifier.size(26.dp)) }
             }
         }
-        when {
-            z.temp == null -> Text("Sin datos", style = Type.Tiny.copy(color = Palette.InkMuted), maxLines = 1)
-            activity != null -> Text(activity.first, style = Type.Tiny.copy(color = activity.second, fontWeight = FontWeight.SemiBold), maxLines = 1)
+        Spacer(Modifier.weight(1f))
+        Text(
+            z.temp?.let { "${it.decimal()}°" } ?: "—",
+            style = Type.Title.copy(fontWeight = FontWeight.SemiBold, color = if (on) tone else Palette.InkSoft), maxLines = 1
+        )
+        Text(status, style = Type.Tiny.copy(color = if (on) tone else Palette.InkMuted, fontWeight = FontWeight.SemiBold), maxLines = 1)
+        Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            z.humedad?.let { Text("💧 ${it.roundToInt()} %", style = Type.Tiny.copy(color = Palette.InkSoft), maxLines = 1) }
+            z.bateria?.takeIf { it <= 20 }?.let { Text("🪫 ${it.roundToInt()} %", style = Type.Tiny.copy(color = HeatingZone, fontWeight = FontWeight.SemiBold), maxLines = 1) }
+        }
+        Spacer(Modifier.weight(1f))
+        // La consigna con − / + (solo encendida)
+        if (on && z.consigna != null && z.id != null) {
+            val step = z.paso ?: 0.5
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                ZoneStep("−", tone) { actions.onZoneTemp(z, z.consigna - step) }
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("${z.consigna.decimal()}°", style = Type.Body.copy(fontWeight = FontWeight.SemiBold), maxLines = 1)
+                    Text("objetivo", style = Type.Tiny.copy(color = Palette.InkMuted, fontSize = 14.sp), maxLines = 1)
+                }
+                ZoneStep("+", tone) { actions.onZoneTemp(z, z.consigna + step) }
+            }
         }
     }
+}
+
+@Composable
+private fun ZoneStep(label: String, tone: Color, onClick: () -> Unit) {
+    Box(
+        Modifier.size(48.dp).background(Palette.Card, CircleShape).border(1.5.dp, tone.copy(alpha = 0.6f), CircleShape)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) { Text(label, style = Type.Large.copy(color = tone, fontWeight = FontWeight.SemiBold)) }
 }
 
 /**

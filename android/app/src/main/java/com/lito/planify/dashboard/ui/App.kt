@@ -1,5 +1,7 @@
 package com.lito.planify.dashboard.ui
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -22,6 +24,9 @@ import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Kitchen
+import androidx.compose.material.icons.outlined.Radio
+import androidx.compose.material.icons.outlined.School
+import androidx.compose.runtime.collectAsState
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Settings
@@ -63,12 +68,14 @@ import kotlinx.coroutines.delay
 
 enum class Page(val label: String, val icon: ImageVector) {
     Today("Hoy", Icons.Outlined.Today),
+    School("Cole", Icons.Outlined.School),
     Calendar("Calendario", Icons.Outlined.CalendarMonth),
     Weather("Tiempo", Icons.Outlined.Thermostat),
     Energy("Energía", Icons.Outlined.Bolt),
     Home("Casa y energía", Icons.Outlined.Home),
     Tasks("Tareas", Icons.Outlined.Checklist),
     Kitchen("Aparatos", Icons.Outlined.Kitchen),
+    Radio("Radio", Icons.Outlined.Radio),
     Settings("Ajustes", Icons.Outlined.Settings)
 }
 
@@ -87,6 +94,7 @@ private fun Page.available(state: UiState) = when (this) {
     Page.Energy -> false // de momento dentro de «Casa y energía»
     Page.Home -> state.shopping?.casa != null || state.energy != null
     Page.Kitchen -> state.shopping?.cocina != null || state.shopping?.casa?.termo != null
+    Page.School -> state.shopping?.trayecto != null
     else -> true
 }
 
@@ -169,6 +177,8 @@ fun DashboardApp(
         timerHidden = false
     }
     // Si acaba uno con el reloj nocturno, se enseña el dashboard (con su brillo) para que se vea el aviso.
+    // Con el reloj nocturno (botón «Dormir» u horario) la radio se para: que no suene de noche sin nadie
+    LaunchedEffect(state.night) { if (state.night) com.lito.planify.dashboard.radio.RadioPlayer.stop() }
     val anyRinging = ringing.isNotEmpty()
     LaunchedEffect(anyRinging) { if (anyRinging && state.night) onPeek() }
     // Es el launcher: "atrás" cierra el aviso o vuelve a Hoy, y nunca cierra la actividad.
@@ -221,6 +231,8 @@ fun DashboardApp(
                         Page.Home -> HomeEnergyScreen(state, home)
                         Page.Tasks -> TasksScreen(state, chores)
                         Page.Kitchen -> KitchenScreen(state, home)
+                        Page.Radio -> RadioScreen()
+                        Page.School -> state.shopping?.trayecto?.let { CommuteScreen(it, state.now) }
                         Page.Settings -> SettingsScreen(state, actions, settings)
                     }
                 }
@@ -251,15 +263,26 @@ private fun Rail(current: Page, state: UiState, onSelect: (Page) -> Unit, onSync
             .background(Palette.Rail)
             .padding(vertical = 36.dp)
     ) {
-        // Todos los botones juntos arriba y el reloj abajo del todo. Va justa de alto (9 botones, el ⏱ y el reloj en
-        // 1200 px): con más hueco el reloj se sale por abajo.
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Page.entries.filter { it != Page.Settings && it.available(state) }.forEach { page -> RailItem(page.shortLabel, page.icon, page == current) { onSelect(page) } }
+        // Los botones arriba, en una columna que se desplaza arriba y abajo (caben todas las pestañas que haga falta);
+        // la batería, el ⏱ y el reloj, fijos abajo. Un degradado avisa de que hay más botones por arriba o por abajo.
+        val scroll = rememberScrollState()
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            val radio by com.lito.planify.dashboard.radio.RadioPlayer.state.collectAsState()
+            val onAir = radio.station?.takeIf { radio.status != com.lito.planify.dashboard.radio.RadioStatus.Stopped }
+            Page.entries.filter { it != Page.Settings && it.available(state) }.forEach { page ->
+                // La radio sonando: el icono del color de la emisora y su nombre debajo, para verlo desde cualquier pestaña
+                if (page == Page.Radio && onAir != null) RailItem(onAir.name.substringBefore(' ').take(9), page.icon, page == current, tint = androidx.compose.ui.graphics.Color(onAir.color)) { onSelect(page) }
+                else RailItem(page.shortLabel, page.icon, page == current) { onSelect(page) }
+            }
             SyncItem(state.syncing, onSync)
             RailItem(Page.Settings.shortLabel, Page.Settings.icon, current == Page.Settings) { onSelect(Page.Settings) }
             RailItem("Dormir", Icons.Outlined.Bedtime, false, onClick = onSleep)
         }
-        Spacer(Modifier.weight(1f))
+            if (scroll.value > 0) RailFade(Modifier.align(Alignment.TopCenter), top = true)
+            if (scroll.value < scroll.maxValue) RailFade(Modifier.align(Alignment.BottomCenter), top = false)
+        }
+        Spacer(Modifier.height(10.dp))
         // La batería de la tablet (si tiene) y el ⏱ de los temporizadores, justo encima del reloj
         BatteryRailItem()
         timer()
@@ -285,9 +308,20 @@ private fun SyncItem(syncing: Boolean, onSync: () -> Unit) {
     RailItem("Actualizar", Icons.Outlined.Sync, syncing, rotation = angle) { onSync() }
 }
 
+/** Degradado del color de la barra: hay más botones por ese lado (desplazar para verlos). */
+@Composable
+private fun RailFade(modifier: Modifier, top: Boolean) {
+    val c = Palette.Rail
+    Box(
+        modifier.fillMaxWidth().height(48.dp).background(
+            androidx.compose.ui.graphics.Brush.verticalGradient(if (top) listOf(c, c.copy(alpha = 0f)) else listOf(c.copy(alpha = 0f), c))
+        )
+    )
+}
+
 /** Botón de la barra lateral: el icono y su nombre debajo, en pequeño. */
 @Composable
-private fun RailItem(label: String, icon: ImageVector, selected: Boolean, rotation: Float = 0f, onClick: () -> Unit) {
+private fun RailItem(label: String, icon: ImageVector, selected: Boolean, rotation: Float = 0f, tint: androidx.compose.ui.graphics.Color? = null, onClick: () -> Unit) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -296,10 +330,10 @@ private fun RailItem(label: String, icon: ImageVector, selected: Boolean, rotati
             .background(if (selected) Palette.Card else Palette.Rail, RoundedCornerShape(26.dp))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
     ) {
-        Icon(icon, contentDescription = label, tint = if (selected) Palette.Ink else Palette.InkMuted, modifier = Modifier.size(38.dp).rotate(rotation))
+        Icon(icon, contentDescription = label, tint = tint ?: if (selected) Palette.Ink else Palette.InkMuted, modifier = Modifier.size(38.dp).rotate(rotation))
         Text(
             label,
-            style = Type.Tiny.copy(fontSize = 15.sp, color = if (selected) Palette.Ink else Palette.InkMuted, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium),
+            style = Type.Tiny.copy(fontSize = 15.sp, color = tint ?: if (selected) Palette.Ink else Palette.InkMuted, fontWeight = if (selected || tint != null) FontWeight.SemiBold else FontWeight.Medium),
             maxLines = 1,
             modifier = Modifier.padding(top = 4.dp)
         )
