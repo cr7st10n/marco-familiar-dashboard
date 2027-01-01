@@ -41,7 +41,7 @@ import java.time.format.TextStyle as DateStyle
 
 /**
  * Salvapantallas (tras un minuto sin tocar): sobre roble oscuro con sus aguas y en crema (los colores de la casa), con la letra de Apple (Inter Display), la fecha, la hora
- * muy grande y fina, la próxima cita de hoy (si queda alguna) y el tiempo de ahora con la máxima y la mínima.
+ * muy grande, la próxima cita de hoy (si queda alguna) y el tiempo de ahora con la máxima y la mínima.
  * Todo se mueve unos pocos píxeles cada minuto para que no se quede marcado en la pantalla. Un toque lo quita.
  */
 @Composable
@@ -61,17 +61,17 @@ fun Screensaver(state: UiState, onWake: () -> Unit) {
                     grain.forEach { (path, color, width) -> drawPath(path, color, style = Stroke(width)) }
                 }
             }
-            .background(Brush.radialGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.45f)), radius = 1500f))
+            .background(Brush.radialGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.38f)), radius = 1500f))
             .pointerInput(Unit) { detectTapGestures { onWake() } }
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.offset(dx.dp, dy.dp)) {
             Text(
                 "${now.toLocalDate().weekdayName()}, ${now.dayOfMonth} de ${now.month.getDisplayName(DateStyle.FULL, Spanish)}",
-                style = saver(36, FontWeight.Medium, Soft)
+                style = saver(38, FontWeight.Medium, Soft)
             )
             Text(
                 now.format(HourMinute),
-                style = saver(290, FontWeight.Thin, Cream).copy(letterSpacing = (-6).sp, fontFeatureSettings = "tnum"),
+                style = saver(290, FontWeight.Light, Cream).copy(letterSpacing = (-6).sp, fontFeatureSettings = "tnum"),
                 modifier = Modifier.padding(top = 4.dp)
             )
             nextToday(state.content?.events.orEmpty(), now)?.let { e ->
@@ -79,7 +79,7 @@ fun Screensaver(state: UiState, onWake: () -> Unit) {
                     Box(Modifier.size(16.dp).background(parseColor(e.calendar_color, Soft), CircleShape).border(2.dp, Cream.copy(alpha = 0.5f), CircleShape))
                     Text(
                         "${eventWhen(e, now)}  ·  ${e.title}",
-                        style = saver(36, FontWeight.Light, Cream),
+                        style = saver(36, FontWeight.Medium, Cream),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(start = 20.dp)
@@ -96,13 +96,13 @@ fun Screensaver(state: UiState, onWake: () -> Unit) {
                     modifier = Modifier.padding(top = 56.dp)
                 ) {
                     WeatherIcon(current.weather_code, current.is_day == 1, size = 96, colorFilter = ColorFilter.tint(Cream))
-                    Text(current.temperature_2m.degrees(), style = saver(80, FontWeight.Light, Cream))
+                    Text(current.temperature_2m.degrees(), style = saver(80, FontWeight.Medium, Cream))
                     Column {
                         Text(weatherText(current.weather_code), style = saver(28, FontWeight.Medium, Soft), maxLines = 1)
                         if (i >= 0) {
                             Text(
                                 "Máx ${f.daily?.temperature_2m_max?.getOrNull(i).degrees()}   Mín ${f.daily?.temperature_2m_min?.getOrNull(i).degrees()}",
-                                style = saver(28, FontWeight.Light, Soft),
+                                style = saver(28, FontWeight.Medium, Soft),
                                 maxLines = 1
                             )
                         }
@@ -145,11 +145,11 @@ private fun oakGrain(w: Float, h: Float): List<Triple<Path, Color, Float>> {
 }
 
 /** Los colores de la casa: roble oscuro, crema y negro. */
-private val OakLight = Color(0xFF5A402C)
-private val Oak = Color(0xFF47321F)
-private val OakDeep = Color(0xFF2B1D12)
-private val Cream = Color(0xFFF1E6D2)
-private val Soft = Color(0xFFC9B79C)
+private val OakLight = Color(0xFF6B4D35)
+private val Oak = Color(0xFF584029)
+private val OakDeep = Color(0xFF3A291A)
+private val Cream = Color(0xFFF0DFC2)
+private val Soft = Color(0xFFE0CBA8)
 
 private fun saver(size: Int, weight: FontWeight, color: Color) =
     TextStyle(fontFamily = InterDisplay, fontSize = size.sp, lineHeight = (size * 1.1f).sp, fontWeight = weight, color = color)
