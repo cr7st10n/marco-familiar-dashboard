@@ -107,6 +107,7 @@ class DashboardActions(
 )
 
 private const val IDLE_MILLIS = 120_000L
+private const val SAVER_MILLIS = 60_000L
 
 /** Solape entre las líneas del reloj lateral: deja la distancia entre las cifras en el interlineado (52). */
 private val RAIL_CLOCK_OVERLAP = (-30).dp
@@ -122,7 +123,8 @@ fun DashboardApp(
     onPeek: () -> Unit,
     chores: ChoreCallbacks,
     home: HomeCallbacks = HomeCallbacks(),
-    timers: TimerCallbacks = TimerCallbacks()
+    timers: TimerCallbacks = TimerCallbacks(),
+    onScreensaver: (Boolean) -> Unit = {}
 ) {
     // Modo noche: los colores oscuros siguen al ajuste y, en automático, a la hora (state.now cambia cada minuto)
     val dark = nightTheme(state.themeMode, state.now, state.forecast)
@@ -175,6 +177,13 @@ fun DashboardApp(
         if (!timerHidden) return@LaunchedEffect
         delay(IDLE_MILLIS)
         timerHidden = false
+    }
+    // Salvapantallas: tras un minuto sin tocar (no de noche, ni con una cuenta atrás a la vista o un aviso abierto)
+    val countdownShown = state.timers.isNotEmpty() && !timerHidden
+    LaunchedEffect(lastTouch, state.night, countdownShown, timersOpen, shownEvent, state.token) {
+        if (state.night || countdownShown || timersOpen || shownEvent != null || state.token == null) return@LaunchedEffect
+        delay(SAVER_MILLIS)
+        onScreensaver(true)
     }
     // Si acaba uno con el reloj nocturno, se enseña el dashboard (con su brillo) para que se vea el aviso.
     // Con el reloj nocturno (botón «Dormir» u horario) la radio se para: que no suene de noche sin nadie
@@ -249,6 +258,13 @@ fun DashboardApp(
             TimerFullScreen(state.timers, timerNow, state.now.format(HourMinute), timerActions, onHide = { timerHidden = true }, onOpen = { timersOpen = true })
         }
         if (timersOpen) TimerOverlay(state.timers, timerNow, timerActions) { timersOpen = false }
+        if (state.screensaver && !countdownShown && ringing.isEmpty()) {
+            Screensaver(state, onWake = {
+                page = Page.Today
+                lastTouch = System.currentTimeMillis()
+                onScreensaver(false)
+            })
+        }
         TimerRingOverlay(ringing, timerActions)
     }
 }
