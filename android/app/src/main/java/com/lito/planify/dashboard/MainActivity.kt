@@ -105,7 +105,7 @@ class MainActivity : ComponentActivity() {
             // Se diseña en píxeles nativos del panel (1920×1200): 1 dp = 1 sp = 1 px.
             CompositionLocalProvider(LocalDensity provides Density(density = 1f, fontScale = 1f)) {
                 ProvideIconClock {
-                    DashboardApp(state, actions, viewModel::login, viewModel::loadWeek, viewModel::syncAll, settings, viewModel::peek, chores, home, timers)
+                    DashboardApp(state, actions, viewModel::login, viewModel::loadWeek, viewModel::syncAll, settings, viewModel::peek, chores, home, timers, viewModel::screensaver)
                 }
             }
         }
@@ -118,7 +118,7 @@ class MainActivity : ComponentActivity() {
                 // El reloj nocturno va con el brillo al mínimo; el resto, con el elegido en Ajustes (o el del sistema).
                 // Siempre poco a poco y sin pasar de MAX_BRIGHTNESS: los saltos bruscos de brillo (07:00, 23:00, al
                 // arrancar) coincidían con los apagados del marco (21-10-2026).
-                viewModel.state.map { if (it.night) NIGHT_BRIGHTNESS else it.brightness }.distinctUntilChanged().collectLatest { value ->
+                viewModel.state.map { if (it.night) NIGHT_BRIGHTNESS else if (it.screensaver) minOf(it.brightness ?: SAVER_BRIGHTNESS, SAVER_BRIGHTNESS) else it.brightness }.distinctUntilChanged().collectLatest { value ->
                     val target = (value ?: systemBrightness()).coerceIn(NIGHT_BRIGHTNESS, MAX_BRIGHTNESS)
                     val from = window.attributes.screenBrightness.takeIf { it >= 0f } ?: systemBrightness().coerceAtMost(MAX_BRIGHTNESS)
                     for (step in 1..RAMP_STEPS) {
@@ -161,6 +161,8 @@ class MainActivity : ComponentActivity() {
 
         /** Brillo máximo (180 de 255, ~70 %): menos consumo de pico y de calor; apenas se nota de día. */
         const val MAX_BRIGHTNESS = 180f / 255f
+        /** Con el salvapantallas: se lee bien en la habitación y gasta menos. */
+        const val SAVER_BRIGHTNESS = 50f / 255f
 
         /** Los cambios de brillo se hacen en [RAMP_STEPS] pasos repartidos en [RAMP_MILLIS]. */
         const val RAMP_STEPS = 30

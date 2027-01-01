@@ -95,7 +95,9 @@ data class UiState(
     /** Reloj nocturno pedido con la luna de la barra lateral: hasta que se toque o hasta el siguiente encendido. */
     val nightUntil: LocalDateTime? = null,
     /** Temporizadores de cuenta atrás (el ⏱ de la barra lateral), como mucho [Timers.MAX]. */
-    val timers: List<CountdownTimer> = emptyList()
+    val timers: List<CountdownTimer> = emptyList(),
+    /** Salvapantallas puesto (tras un minuto sin tocar): hora, fecha, la próxima cita de hoy y el tiempo. */
+    val screensaver: Boolean = false
 ) {
     /** Reloj nocturno: fuera de horario (salvo mientras se mira el dashboard un momento) o pedido con la luna. */
     val night: Boolean
@@ -572,6 +574,11 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
      * Desde el reloj nocturno: vuelve el dashboard. Fuera de horario, solo durante [ScreenSchedule.GRACE_MINUTES];
      * el reloj pedido con la luna se quita del todo.
      */
+    /** Pone o quita el salvapantallas (lo decide la pantalla: un minuto sin tocar). Baja el brillo mientras está. */
+    fun screensaver(on: Boolean) {
+        if (_state.value.screensaver != on) _state.update { it.copy(screensaver = on) }
+    }
+
     fun peek() {
         _state.update { it.copy(peekUntil = LocalDateTime.now().plusMinutes(ScreenSchedule.GRACE_MINUTES), nightUntil = null) }
     }
