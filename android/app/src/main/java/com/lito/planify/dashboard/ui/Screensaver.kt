@@ -61,7 +61,7 @@ fun Screensaver(state: UiState, onWake: () -> Unit) {
                     grain.forEach { (path, color, width) -> drawPath(path, color, style = Stroke(width)) }
                 }
             }
-            .background(Brush.radialGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)), radius = 1500f))
+            .background(Brush.radialGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.45f)), radius = 1500f))
             .pointerInput(Unit) { detectTapGestures { onWake() } }
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.offset(dx.dp, dy.dp)) {
@@ -138,16 +138,16 @@ private fun oakGrain(w: Float, h: Float): List<Triple<Path, Color, Float>> {
             x += 24f
         }
         val light = rnd.nextFloat() < 0.55f
-        val alpha = if (light) 0.025f + rnd.nextFloat() * 0.04f else 0.05f + rnd.nextFloat() * 0.08f
+        val alpha = if (light) 0.04f + rnd.nextFloat() * 0.06f else 0.08f + rnd.nextFloat() * 0.11f
         out += Triple(path, (if (light) Cream else Color.Black).copy(alpha = alpha), 0.8f + rnd.nextFloat() * (if (rnd.nextFloat() < 0.12f) 3.5f else 1.4f))
     }
     return out
 }
 
 /** Los colores de la casa: roble oscuro, crema y negro. */
-private val OakLight = Color(0xFF4A3424)
-private val Oak = Color(0xFF3A2819)
-private val OakDeep = Color(0xFF21160D)
+private val OakLight = Color(0xFF5A402C)
+private val Oak = Color(0xFF47321F)
+private val OakDeep = Color(0xFF2B1D12)
 private val Cream = Color(0xFFF1E6D2)
 private val Soft = Color(0xFFC9B79C)
 
