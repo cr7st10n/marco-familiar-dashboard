@@ -53,9 +53,9 @@ val Geist = FontFamily(
 
 /** Inter Display (OFL, licenses/Inter-OFL.txt): la más parecida a la SF de Apple; solo para el salvapantallas. */
 val InterDisplay = FontFamily(
-    Font(R.font.inter_display_thin, FontWeight.Thin),
-    Font(R.font.inter_display_light, FontWeight.Light),
-    Font(R.font.inter_display_medium, FontWeight.Medium)
+    Font(R.font.inter_display_regular, FontWeight.Normal),
+    Font(R.font.inter_display_medium, FontWeight.Medium),
+    Font(R.font.inter_display_semibold, FontWeight.SemiBold)
 )
 
 val GeistMono = FontFamily(

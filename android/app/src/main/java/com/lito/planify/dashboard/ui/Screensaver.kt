@@ -61,17 +61,17 @@ fun Screensaver(state: UiState, onWake: () -> Unit) {
                     grain.forEach { (path, color, width) -> drawPath(path, color, style = Stroke(width)) }
                 }
             }
-            .background(Brush.radialGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.38f)), radius = 1500f))
+            .background(Brush.radialGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.32f)), radius = 1500f))
             .pointerInput(Unit) { detectTapGestures { onWake() } }
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.offset(dx.dp, dy.dp)) {
             Text(
                 "${now.toLocalDate().weekdayName()}, ${now.dayOfMonth} de ${now.month.getDisplayName(DateStyle.FULL, Spanish)}",
-                style = saver(38, FontWeight.Medium, Soft)
+                style = saver(40, FontWeight.SemiBold, Soft)
             )
             Text(
                 now.format(HourMinute),
-                style = saver(290, FontWeight.Light, Cream).copy(letterSpacing = (-6).sp, fontFeatureSettings = "tnum"),
+                style = saver(290, FontWeight.Normal, Cream).copy(letterSpacing = (-6).sp, fontFeatureSettings = "tnum"),
                 modifier = Modifier.padding(top = 4.dp)
             )
             nextToday(state.content?.events.orEmpty(), now)?.let { e ->
@@ -79,7 +79,7 @@ fun Screensaver(state: UiState, onWake: () -> Unit) {
                     Box(Modifier.size(16.dp).background(parseColor(e.calendar_color, Soft), CircleShape).border(2.dp, Cream.copy(alpha = 0.5f), CircleShape))
                     Text(
                         "${eventWhen(e, now)}  ·  ${e.title}",
-                        style = saver(36, FontWeight.Medium, Cream),
+                        style = saver(38, FontWeight.SemiBold, Cream),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(start = 20.dp)
@@ -96,13 +96,13 @@ fun Screensaver(state: UiState, onWake: () -> Unit) {
                     modifier = Modifier.padding(top = 56.dp)
                 ) {
                     WeatherIcon(current.weather_code, current.is_day == 1, size = 96, colorFilter = ColorFilter.tint(Cream))
-                    Text(current.temperature_2m.degrees(), style = saver(80, FontWeight.Medium, Cream))
+                    Text(current.temperature_2m.degrees(), style = saver(84, FontWeight.SemiBold, Cream))
                     Column {
-                        Text(weatherText(current.weather_code), style = saver(28, FontWeight.Medium, Soft), maxLines = 1)
+                        Text(weatherText(current.weather_code), style = saver(30, FontWeight.SemiBold, Soft), maxLines = 1)
                         if (i >= 0) {
                             Text(
                                 "Máx ${f.daily?.temperature_2m_max?.getOrNull(i).degrees()}   Mín ${f.daily?.temperature_2m_min?.getOrNull(i).degrees()}",
-                                style = saver(28, FontWeight.Medium, Soft),
+                                style = saver(30, FontWeight.SemiBold, Soft),
                                 maxLines = 1
                             )
                         }
@@ -145,9 +145,9 @@ private fun oakGrain(w: Float, h: Float): List<Triple<Path, Color, Float>> {
 }
 
 /** Los colores de la casa: roble oscuro, crema y negro. */
-private val OakLight = Color(0xFF6B4D35)
-private val Oak = Color(0xFF584029)
-private val OakDeep = Color(0xFF3A291A)
+private val OakLight = Color(0xFF7A5A3F)
+private val Oak = Color(0xFF664B32)
+private val OakDeep = Color(0xFF473221)
 private val Cream = Color(0xFFF0DFC2)
 private val Soft = Color(0xFFE0CBA8)
 
